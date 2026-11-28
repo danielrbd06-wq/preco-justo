@@ -24,7 +24,7 @@ Hoje o cadastro tem cinco segmentos: Barbearia, Salão de Cabeleireiro, Manicure
 
 ## Pull Request — Bloco 22
 
-Fecha #60.
+Fecha #60 e #62.
 
 ### O que mudou
 - **Três profissões novas no cadastro e no Perfil do negócio:**
@@ -40,6 +40,7 @@ Fecha #60.
 - **Nenhum valor inventado:** como antes, os serviços sugeridos trazem só nome e categoria, e os insumos, só nome e modo de custo. Preço, custo e tempo continuam vindo da pessoa.
 - **Pisos salariais sem mudança:** a convenção coletiva usada no app só traz pisos para barbeiro e cabeleireiro, manicure e pedicure, auxiliar, recepcionista e gerente. Para as profissões novas não há piso nessa fonte, e por isso nenhum foi acrescentado.
 - **Testes novos:** `src/dados/segmentos.test.js` (6 testes) e `tests/e2e/segmentos.spec.js` (2 testes, no celular e no computador).
+- **Verificação automática:** o `ubuntu-latest` do GitHub passou a ser o Ubuntu 26.04, onde o Playwright 1.56 não instala o navegador dos testes. Os dois workflows agora rodam fixos no Ubuntu 24.04, o mesmo do último sucesso em `main` (#62).
 - **Versão do app:** v7.27.
 
 ### Como foi validado
