@@ -132,12 +132,26 @@ describe("robô do Telegram (Bloco 24)", () => {
     expect(enviadas()[0].reply_markup).toBeDefined();
   });
 
-  it("IA fora do ar: responde com aviso, sem botão, e o Telegram recebe 200", async () => {
-    geminiStatus = [500];
+  it("sobrecarga (503): tenta o mesmo modelo de novo e depois o próximo, até um responder", async () => {
+    vi.stubEnv("GEMINI_MODEL", "gemini-flash-latest");
+    geminiStatus = [
+      [503, "The model is overloaded.", "UNAVAILABLE"],
+      [503, "The model is overloaded.", "UNAVAILABLE"],
+    ];
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    const urls = geminis().map((c) => c.url);
+    expect(urls[0]).toContain("gemini-flash-latest");
+    expect(urls[1]).toContain("gemini-flash-latest");
+    expect(urls[2]).toContain("gemini-3.6-flash");
+    expect(enviadas()[0].reply_markup).toBeDefined();
+  }, 10000);
+
+  it("IA fora do ar em todos os modelos: aviso de sobrecarga, sem botão, e o Telegram recebe 200", async () => {
+    geminiStatus = Array(7).fill([503, "The model is overloaded.", "UNAVAILABLE"]);
     const res = resFalso();
     await handler(post({ text: "aluguel 900" }), res);
     expect(res.statusCode).toBe(200);
-    expect(enviadas()[0].text).toMatch(/A IA não respondeu agora \(código 500\)/);
+    expect(enviadas()[0].text).toMatch(/sobrecarregada/);
     expect(enviadas()[0].reply_markup).toBeUndefined();
   });
 
@@ -158,8 +172,8 @@ describe("robô do Telegram (Bloco 24)", () => {
     expect(diag.corpo.erro.mensagem).toBe("Request had invalid authentication credentials. [chave]");
   });
 
-  it("limite gratuito (429): pede para esperar um minuto", async () => {
-    geminiStatus = [[429, "Resource has been exhausted", "RESOURCE_EXHAUSTED"]];
+  it("limite gratuito (429) em todos os modelos: pede para esperar um minuto", async () => {
+    geminiStatus = Array(7).fill([429, "Resource has been exhausted", "RESOURCE_EXHAUSTED"]);
     await handler(post({ text: "aluguel 900" }), resFalso());
     expect(enviadas()[0].text).toMatch(/limite gratuito da IA/);
   });
