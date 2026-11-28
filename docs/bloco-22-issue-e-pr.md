@@ -1,8 +1,8 @@
 # Bloco 22 — Issue e Pull Request
 
-Texto da Issue e do PR deste bloco, para criar no GitHub.
+Issue e PR criados direto pelo Claude no GitHub.
 
-## Issue — [Melhoria] Mais profissões da beleza no cadastro e nos serviços sugeridos
+## Issue #60 — [Melhoria] Mais profissões da beleza no cadastro e nos serviços sugeridos
 
 **Tipo:** Melhoria
 
@@ -24,7 +24,7 @@ Hoje o cadastro tem cinco segmentos: Barbearia, Salão de Cabeleireiro, Manicure
 
 ## Pull Request — Bloco 22
 
-Fecha #(número da Issue).
+Fecha #60.
 
 ### O que mudou
 - **Três profissões novas no cadastro e no Perfil do negócio:**
