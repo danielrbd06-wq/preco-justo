@@ -27,8 +27,9 @@ function fetchFalso(url, init = {}) {
   chamadas.push({ url: String(url), corpo, headers: init.headers || {} });
   const u = String(url);
   if (u.includes("generativelanguage.googleapis.com")) {
-    const status = geminiStatus.length ? geminiStatus.shift() : 200;
-    if (status !== 200) return Promise.resolve(respostaJson({ error: { code: status } }, status));
+    const proximo = geminiStatus.length ? geminiStatus.shift() : 200;
+    const [status, mensagem, estado] = Array.isArray(proximo) ? proximo : [proximo, "", null];
+    if (status !== 200) return Promise.resolve(respostaJson({ error: { code: status, message: mensagem, status: estado } }, status));
     return Promise.resolve(respostaJson({ candidates: [{ content: { parts: [{ text: JSON.stringify(respostaIA) }] } }] }));
   }
   if (u.endsWith("/getFile")) return Promise.resolve(respostaJson({ ok: true, result: { file_path: "voice/file_1.oga", file_size: 3 } }));
@@ -136,8 +137,48 @@ describe("robô do Telegram (Bloco 24)", () => {
     const res = resFalso();
     await handler(post({ text: "aluguel 900" }), res);
     expect(res.statusCode).toBe(200);
-    expect(enviadas()[0].text).toMatch(/A IA não respondeu/);
+    expect(enviadas()[0].text).toMatch(/A IA não respondeu agora \(código 500\)/);
     expect(enviadas()[0].reply_markup).toBeUndefined();
+  });
+
+  it("chave inválida (400 do Google): não tenta outros modelos e avisa para conferir a chave", async () => {
+    geminiStatus = [[400, "API key not valid. Please pass a valid API key.", "INVALID_ARGUMENT"]];
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(geminis()).toHaveLength(1);
+    expect(enviadas()[0].text).toMatch(/chave da IA não foi aceita/);
+  });
+
+  it("limite gratuito (429): pede para esperar um minuto", async () => {
+    geminiStatus = [[429, "Resource has been exhausted", "RESOURCE_EXHAUSTED"]];
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(enviadas()[0].text).toMatch(/limite gratuito da IA/);
+  });
+
+  it("variáveis com espaço ou aspas sobrando funcionam", async () => {
+    vi.stubEnv("GEMINI_API_KEY", '  "chave-teste"\n');
+    vi.stubEnv("GEMINI_MODEL", " gemini-flash-latest ");
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(geminis()[0].headers["x-goog-api-key"]).toBe("chave-teste");
+    expect(geminis()[0].url).toContain("models/gemini-flash-latest:generateContent");
+  });
+
+  it("diagnóstico: com o segredo, testa o Gemini e mostra o modelo usado ou o erro exato, sem a chave", async () => {
+    const certo = resFalso();
+    await handler({ method: "GET", query: { diagnostico: SEGREDO } }, certo);
+    expect(certo.corpo).toMatchObject({ ok: true, tokenDoRobo: true, modeloUsado: "gemini-3.6-flash" });
+    expect(certo.corpo.chaveDaIA).toBe("chav… (11 caracteres)");
+    expect(certo.corpo.entendeu[0]).toMatch(/Aluguel/);
+
+    geminiStatus = [[400, "API key not valid AIzaSyEXEMPLO1234567890", "INVALID_ARGUMENT"]];
+    const erro = resFalso();
+    await handler({ method: "GET", query: { diagnostico: SEGREDO } }, erro);
+    expect(erro.corpo.ok).toBe(false);
+    expect(erro.corpo.erro).toMatchObject({ http: 400, status: "INVALID_ARGUMENT" });
+    expect(erro.corpo.erro.mensagem).toBe("API key not valid [chave]");
+
+    const semSegredo = resFalso();
+    await handler({ method: "GET", query: { diagnostico: "outro" } }, semSegredo);
+    expect(semSegredo.statusCode).toBe(404);
   });
 
   it("nada para lançar: devolve a observação da IA e um exemplo", async () => {
