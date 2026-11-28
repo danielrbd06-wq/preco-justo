@@ -212,6 +212,26 @@ async function partesDaMensagem(token, msg) {
   return null;
 }
 
+/* ---------- conversa nova para testes (Issue #74) ---------- */
+
+/* /start novo apaga as mensagens anteriores antes de um novo teste no mesmo  */
+/* celular. O Telegram só apaga as das últimas 48 h e pula as que não acha;  */
+/* se o lote grande for recusado, tenta só as mais recentes.                 */
+function idsAnteriores(ultimoId, quantidade) {
+  const fim = Number(ultimoId) || 0;
+  const inicio = Math.max(1, fim - quantidade + 1);
+  return fim < 1 ? [] : Array.from({ length: fim - inicio + 1 }, (_, i) => inicio + i);
+}
+
+async function limparConversa(token, chatId, ultimoId) {
+  for (const quantidade of [100, 20]) {
+    const ids = idsAnteriores(ultimoId, quantidade);
+    if (!ids.length) return;
+    const r = await telegram(token, "deleteMessages", { chat_id: chatId, message_ids: ids });
+    if (r?.ok) return;
+  }
+}
+
 /* ---------- atendimento de uma mensagem ---------- */
 
 export async function atenderMensagem(msg, env) {
@@ -229,8 +249,10 @@ export async function atenderMensagem(msg, env) {
     return;
   }
 
-  const comando = typeof msg.text === "string" ? msg.text.trim().split(/\s+/)[0].toLowerCase() : "";
+  const palavras = typeof msg.text === "string" ? msg.text.trim().toLowerCase().split(/\s+/) : [];
+  const comando = palavras[0] || "";
   if (comando === "/start" || comando === "/ajuda") {
+    if (comando === "/start" && palavras[1] === "novo") await limparConversa(token, chatId, msg.message_id);
     await responder(BOAS_VINDAS);
     return;
   }

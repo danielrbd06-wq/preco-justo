@@ -17,6 +17,7 @@ const RESPOSTA_IA = {
 let chamadas;
 let geminiStatus;
 let respostaIA;
+let apagarOk;
 
 function respostaJson(obj, status = 200) {
   return { ok: status < 400, status, json: async () => obj, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
@@ -32,6 +33,7 @@ function fetchFalso(url, init = {}) {
     if (status !== 200) return Promise.resolve(respostaJson({ error: { code: status, message: mensagem, status: estado } }, status));
     return Promise.resolve(respostaJson({ candidates: [{ content: { parts: [{ text: JSON.stringify(respostaIA) }] } }] }));
   }
+  if (u.endsWith("/deleteMessages")) return Promise.resolve(respostaJson({ ok: apagarOk.length ? apagarOk.shift() : true }));
   if (u.endsWith("/getFile")) return Promise.resolve(respostaJson({ ok: true, result: { file_path: "voice/file_1.oga", file_size: 3 } }));
   if (u.includes("/file/bot")) return Promise.resolve(respostaJson({}));
   return Promise.resolve(respostaJson({ ok: true, result: {} }));
@@ -62,6 +64,7 @@ beforeEach(() => {
   chamadas = [];
   geminiStatus = [];
   respostaIA = RESPOSTA_IA;
+  apagarOk = [];
   vi.stubGlobal("fetch", vi.fn(fetchFalso));
   vi.stubEnv("TELEGRAM_BOT_TOKEN", "123:abc");
   vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", SEGREDO);
@@ -216,6 +219,29 @@ describe("robô do Telegram (Bloco 24)", () => {
     await handler(post({ text: "/start" }), resFalso());
     expect(geminis()).toHaveLength(0);
     expect(enviadas()[0].text).toMatch(/Use só dados de exemplo/);
+    expect(chamadas.some((c) => c.url.endsWith("/deleteMessages"))).toBe(false);
+  });
+
+  it("/start novo apaga a conversa anterior e depois manda as boas-vindas (Issue #74)", async () => {
+    await handler(post({ message_id: 150, text: "/start novo" }), resFalso());
+    const metodos = chamadas.map((c) => c.url.split("/").pop());
+    expect(metodos.indexOf("deleteMessages")).toBeLessThan(metodos.indexOf("sendMessage"));
+    const apagar = chamadas.find((c) => c.url.endsWith("/deleteMessages")).corpo;
+    expect(apagar.chat_id).toBe(42);
+    expect(apagar.message_ids).toHaveLength(100);
+    expect(apagar.message_ids[0]).toBe(51);
+    expect(apagar.message_ids.at(-1)).toBe(150);
+    expect(geminis()).toHaveLength(0);
+    expect(enviadas()[0].text).toMatch(/Use só dados de exemplo/);
+  });
+
+  it("/start novo: se o Telegram recusa o lote grande, apaga só as 20 mais recentes", async () => {
+    apagarOk = [false, true];
+    await handler(post({ message_id: 150, text: "/start novo" }), resFalso());
+    const lotes = chamadas.filter((c) => c.url.endsWith("/deleteMessages")).map((c) => c.corpo.message_ids);
+    expect(lotes.map((l) => l.length)).toEqual([100, 20]);
+    expect(lotes[1][0]).toBe(131);
+    expect(enviadas()).toHaveLength(1);
   });
 
   it("teste fechado: só atende os chats permitidos", async () => {
