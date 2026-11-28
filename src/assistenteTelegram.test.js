@@ -148,6 +148,16 @@ describe("robô do Telegram (Bloco 24)", () => {
     expect(enviadas()[0].text).toMatch(/chave da IA não foi aceita/);
   });
 
+  it("chave no formato novo (AQ.) recusada com 401: avisa da chave e não mostra a chave no diagnóstico", async () => {
+    geminiStatus = [[401, "Request had invalid authentication credentials. AQ.Ab8RN6exemploexemplo", "UNAUTHENTICATED"]];
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(enviadas()[0].text).toMatch(/chave da IA não foi aceita/);
+    geminiStatus = [[401, "Request had invalid authentication credentials. AQ.Ab8RN6exemploexemplo", "UNAUTHENTICATED"]];
+    const diag = resFalso();
+    await handler({ method: "GET", query: { diagnostico: SEGREDO } }, diag);
+    expect(diag.corpo.erro.mensagem).toBe("Request had invalid authentication credentials. [chave]");
+  });
+
   it("limite gratuito (429): pede para esperar um minuto", async () => {
     geminiStatus = [[429, "Resource has been exhausted", "RESOURCE_EXHAUSTED"]];
     await handler(post({ text: "aluguel 900" }), resFalso());

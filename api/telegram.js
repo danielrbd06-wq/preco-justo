@@ -97,7 +97,12 @@ class ErroIA extends Error {
 }
 
 // Mensagem do Google sem nada que pareça uma chave.
-const semChave = (t) => String(t || "").replace(/AIza[0-9A-Za-z_-]{10,}/g, "[chave]").slice(0, 300);
+// Cobre os dois formatos: o antigo (AIza...) e o novo do AI Studio (AQ....).
+const semChave = (t) =>
+  String(t || "")
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, "[chave]")
+    .replace(/AQ\.[0-9A-Za-z_.-]{10,}/g, "[chave]")
+    .slice(0, 300);
 
 // Erro que só significa "este modelo não existe ou não está liberado": vale tentar o próximo.
 const modeloIndisponivel = (http, msg) => http === 404 || (http === 400 && /model|not found|not supported|unsupported/i.test(msg) && !/api key/i.test(msg));
@@ -169,7 +174,7 @@ async function perguntarGemini(chave, modeloPreferido, partes) {
 function avisoErroIA(e) {
   const msg = String(e?.message || "");
   if (e?.http === 429) return "O limite gratuito da IA foi atingido por agora. Espere um minuto e tente de novo.";
-  if (/api key|API_KEY/i.test(msg) || e?.http === 403) return "A chave da IA não foi aceita. Avise a equipe do Preço Justo (conferir GEMINI_API_KEY na Vercel).";
+  if (/api key|API_KEY|ACCESS_TOKEN/i.test(msg) || e?.http === 401 || e?.http === 403) return "A chave da IA não foi aceita. Avise a equipe do Preço Justo (conferir GEMINI_API_KEY na Vercel).";
   return `A IA não respondeu agora${e?.http ? ` (código ${e.http})` : ""}. Tente de novo em instantes ou escreva a mensagem em texto.`;
 }
 
