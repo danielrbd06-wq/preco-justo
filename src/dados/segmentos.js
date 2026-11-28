@@ -1,15 +1,21 @@
 /* Segmentos, formas de trabalho e o que cada segmento traz pronto
    (serviços e insumos sugeridos). */
-import { Building2, Flower2, Hand, Scissors, Sparkles } from "lucide-react";
+import { Brush, Building2, Eye, Flower2, Hand, Scissors, Sparkles, Waves } from "lucide-react";
 import { uid } from "../armazenamento.js";
 
 // Taxonomia do onboarding — segmento e modelo de operação. Ícones novos (Scissors/Hand/
 // Flower2) justificados pela clareza visual real que um seletor de segmento precisa.
+// Bloco 22: tranças, sobrancelhas e cílios e maquiagem ganharam segmento próprio; os ids
+// antigos não mudam (só o rótulo de manicure e de estética ficou mais amplo), então quem
+// já escolheu um segmento continua com ele.
 export const SEGMENTOS = [
   { id: "barbearia", label: "Barbearia", icon: Scissors },
   { id: "salao", label: "Salão de Cabeleireiro", icon: Sparkles },
-  { id: "manicure", label: "Manicure / Nail Designer", icon: Hand },
-  { id: "estetica", label: "Estética Avançada", icon: Flower2 },
+  { id: "trancas", label: "Tranças e Penteados", icon: Waves },
+  { id: "manicure", label: "Manicure, Pedicure e Nail Designer", icon: Hand },
+  { id: "sobrancelhas", label: "Sobrancelhas e Cílios", icon: Eye },
+  { id: "maquiagem", label: "Maquiagem", icon: Brush },
+  { id: "estetica", label: "Estética e Depilação", icon: Flower2 },
   { id: "misto", label: "Espaço Misto", icon: Building2 },
 ];
 export const MODELOS_OPERACAO = [
@@ -33,7 +39,10 @@ export const MODELOS_OPERACAO = [
 const TERMO_ESTABELECIMENTO_POR_SEGMENTO = {
   barbearia: { termo: "barbearia", artigo: "a" },
   salao: { termo: "salão", artigo: "o" },
+  trancas: { termo: "espaço", artigo: "o" },
   manicure: { termo: "studio", artigo: "o" },
+  sobrancelhas: { termo: "studio", artigo: "o" },
+  maquiagem: { termo: "studio", artigo: "o" },
   estetica: { termo: "studio", artigo: "o" },
   misto: { termo: "negócio", artigo: "o" },
 };
@@ -55,10 +64,20 @@ export const TEMPLATES_SERVICO_POR_SEGMENTO = {
   ],
   salao: [
     { nome: "Corte e Escova", categoria: "Cabelo" },
+    { nome: "Escova", categoria: "Cabelo" },
     { nome: "Coloração", categoria: "Cabelo" },
     { nome: "Mechas", categoria: "Cabelo" },
     { nome: "Hidratação", categoria: "Cabelo" },
     { nome: "Progressiva", categoria: "Cabelo" },
+    { nome: "Alongamento Capilar", categoria: "Cabelo" },
+    { nome: "Tratamento para Cachos", categoria: "Cabelo" },
+  ],
+  trancas: [
+    { nome: "Box Braids", categoria: "Tranças" },
+    { nome: "Tranças Nagô", categoria: "Tranças" },
+    { nome: "Twist", categoria: "Tranças" },
+    { nome: "Manutenção de Tranças", categoria: "Tranças" },
+    { nome: "Penteado", categoria: "Penteado" },
   ],
   manicure: [
     { nome: "Manicure", categoria: "Unha" },
@@ -66,18 +85,41 @@ export const TEMPLATES_SERVICO_POR_SEGMENTO = {
     { nome: "Manicure + Pedicure", categoria: "Combo" },
     { nome: "Esmaltação em Gel", categoria: "Unha" },
     { nome: "Alongamento de Unha", categoria: "Unha" },
+    { nome: "Unha de Fibra de Vidro", categoria: "Unha" },
+    { nome: "Manutenção de Alongamento", categoria: "Unha" },
+    { nome: "Blindagem de Unha", categoria: "Unha" },
+    { nome: "Spa dos Pés", categoria: "Pés" },
+  ],
+  sobrancelhas: [
+    { nome: "Design de Sobrancelha", categoria: "Sobrancelha" },
+    { nome: "Design com Henna", categoria: "Sobrancelha" },
+    { nome: "Brow Lamination", categoria: "Sobrancelha" },
+    { nome: "Extensão de Cílios", categoria: "Cílios" },
+    { nome: "Manutenção de Cílios", categoria: "Cílios" },
+    { nome: "Lash Lifting", categoria: "Cílios" },
+  ],
+  maquiagem: [
+    { nome: "Maquiagem Social", categoria: "Maquiagem" },
+    { nome: "Maquiagem de Noiva", categoria: "Maquiagem" },
+    { nome: "Maquiagem + Penteado", categoria: "Combo" },
+    { nome: "Penteado", categoria: "Penteado" },
+    { nome: "Curso de Automaquiagem", categoria: "Curso" },
   ],
   estetica: [
     { nome: "Limpeza de Pele", categoria: "Estética" },
     { nome: "Design de Sobrancelha", categoria: "Estética" },
-    { nome: "Depilação", categoria: "Estética" },
+    { nome: "Depilação com Cera", categoria: "Depilação" },
+    { nome: "Depilação com Linha", categoria: "Depilação" },
     { nome: "Massagem Relaxante", categoria: "Estética" },
+    { nome: "Drenagem Linfática", categoria: "Estética" },
     { nome: "Micropigmentação", categoria: "Estética" },
   ],
   misto: [
     { nome: "Corte Masculino", categoria: "Cabelo" },
     { nome: "Corte e Escova", categoria: "Cabelo" },
     { nome: "Manicure", categoria: "Unha" },
+    { nome: "Design de Sobrancelha", categoria: "Sobrancelha" },
+    { nome: "Maquiagem Social", categoria: "Maquiagem" },
     { nome: "Limpeza de Pele", categoria: "Estética" },
     { nome: "Barba", categoria: "Barba" },
   ],
@@ -102,12 +144,33 @@ const INSUMOS_SUGERIDOS_POR_SEGMENTO = {
     { nome: "Touca descartável", modo: "unidade" },
     { nome: "Luvas", modo: "unidade" },
   ],
+  trancas: [
+    { nome: "Cabelo sintético (jumbo)", modo: "unidade" },
+    { nome: "Gel ou pomada para tranças", modo: "duracao" },
+    { nome: "Mousse finalizador", modo: "duracao" },
+    { nome: "Elásticos", modo: "unidade" },
+  ],
   manicure: [
     { nome: "Esmalte", modo: "duracao" },
     { nome: "Removedor / acetona", modo: "duracao" },
     { nome: "Lixa de unha", modo: "unidade" },
     { nome: "Palito / espátula", modo: "unidade" },
     { nome: "Algodão", modo: "duracao" },
+    { nome: "Gel ou fibra de vidro", modo: "duracao" },
+  ],
+  sobrancelhas: [
+    { nome: "Henna", modo: "duracao" },
+    { nome: "Fios para extensão de cílios", modo: "duracao" },
+    { nome: "Cola para cílios", modo: "duracao" },
+    { nome: "Microbrush", modo: "unidade" },
+    { nome: "Removedor de cola", modo: "duracao" },
+  ],
+  maquiagem: [
+    { nome: "Base e corretivo", modo: "duracao" },
+    { nome: "Pó, blush e iluminador", modo: "duracao" },
+    { nome: "Cílios postiços", modo: "unidade" },
+    { nome: "Esponja de maquiagem", modo: "duracao" },
+    { nome: "Demaquilante", modo: "duracao" },
   ],
   estetica: [
     { nome: "Luvas descartáveis", modo: "unidade" },
@@ -115,6 +178,7 @@ const INSUMOS_SUGERIDOS_POR_SEGMENTO = {
     { nome: "Sérum ou ácido facial", modo: "duracao" },
     { nome: "Máscara facial", modo: "unidade" },
     { nome: "Álcool antisséptico", modo: "duracao" },
+    { nome: "Cera depilatória", modo: "duracao" },
   ],
 };
 
