@@ -69,3 +69,11 @@ test("primeira tela sem gráficos; cada aba chega quando é escolhida", async ({
   }
   expect(erros, "erros de JavaScript na página").toEqual([]);
 });
+
+// Correção do Bloco 24: o modo offline não pode responder pelos endereços /api/
+// (o robô do Telegram); eles vão sempre ao servidor.
+test("modo offline não intercepta os endereços /api/", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sw = readFileSync(new URL("../../dist/sw.js", import.meta.url), "utf8");
+  expect(sw).toMatch(/denylist:\[\/\^\\\/api\\\/\/\]/);
+});
