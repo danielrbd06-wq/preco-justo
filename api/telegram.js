@@ -14,6 +14,8 @@
 /*   TELEGRAM_CHATS_PERMITIDOS opcional; ids separados por vírgula          */
 /* Ligar o robô (uma vez): abrir                                            */
 /*   https://precojustofinal.vercel.app/api/telegram?configurar=<SEGREDO>   */
+/* Testar o Gemini e ver o erro exato (guia anônima):                       */
+/*   https://precojustofinal.vercel.app/api/telegram?diagnostico=<SEGREDO>  */
 /* ======================================================================= */
 import { lancamentoVazio, limparDadosIA, montarLinkLancamento, resumirLancamento } from "../src/assistente.js";
 
@@ -85,6 +87,26 @@ const N_ = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /* ---------- Gemini ---------- */
 
+// Erro da IA com o código HTTP, o status do Google e a mensagem (sem conteúdo da usuária).
+class ErroIA extends Error {
+  constructor(http, status, mensagem) {
+    super(mensagem || `Gemini respondeu ${http}`);
+    this.http = http;
+    this.status = status;
+  }
+}
+
+// Mensagem do Google sem nada que pareça uma chave.
+// Cobre os dois formatos: o antigo (AIza...) e o novo do AI Studio (AQ....).
+const semChave = (t) =>
+  String(t || "")
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, "[chave]")
+    .replace(/AQ\.[0-9A-Za-z_.-]{10,}/g, "[chave]")
+    .slice(0, 300);
+
+// Erro que só significa "este modelo não existe ou não está liberado": vale tentar o próximo.
+const modeloIndisponivel = (http, msg) => http === 404 || (http === 400 && /model|not found|not supported|unsupported/i.test(msg) && !/api key/i.test(msg));
+
 function textoDaResposta(json) {
   const partes = json?.candidates?.[0]?.content?.parts || [];
   return partes
@@ -108,6 +130,7 @@ function lerJson(texto) {
 async function perguntarGemini(chave, modeloPreferido, partes) {
   const modelos = [...new Set([modeloPreferido, ...MODELOS_RESERVA].filter(Boolean))];
   let ultimoErro = null;
+  const tentativas = [];
   for (const modelo of modelos) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
       method: "POST",
@@ -117,15 +140,42 @@ async function perguntarGemini(chave, modeloPreferido, partes) {
         generationConfig: { responseMimeType: "application/json", temperature: 0 },
       }),
     });
-    // Modelo inexistente ou fora da faixa gratuita: tenta o próximo da lista.
-    if (r.status === 404 || r.status === 400) {
-      ultimoErro = new Error(`modelo ${modelo}: ${r.status}`);
-      continue;
+    if (!r.ok) {
+      const erro = await r.json().catch(() => null);
+      const msg = semChave(erro?.error?.message);
+      const status = erro?.error?.status || null;
+      tentativas.push({ modelo, http: r.status, status, mensagem: msg });
+      // Modelo inexistente ou fora da faixa gratuita: tenta o próximo da lista.
+      if (modeloIndisponivel(r.status, msg)) {
+        ultimoErro = new ErroIA(r.status, status, msg);
+        ultimoErro.tentativas = tentativas;
+        continue;
+      }
+      const e = new ErroIA(r.status, status, msg);
+      e.tentativas = tentativas;
+      throw e;
     }
-    if (!r.ok) throw new Error(`Gemini respondeu ${r.status}`);
-    return lerJson(textoDaResposta(await r.json()));
+    let dados;
+    try {
+      dados = lerJson(textoDaResposta(await r.json()));
+    } catch {
+      const e = new ErroIA(200, "RESPOSTA_SEM_JSON", "a IA respondeu, mas sem o JSON esperado");
+      e.tentativas = tentativas;
+      throw e;
+    }
+    return { dados, modelo };
   }
-  throw ultimoErro || new Error("nenhum modelo disponível");
+  const e = ultimoErro || new ErroIA(0, null, "nenhum modelo disponível");
+  e.tentativas = tentativas;
+  throw e;
+}
+
+// Frase para a usuária conforme o erro (sem detalhes técnicos além do código).
+function avisoErroIA(e) {
+  const msg = String(e?.message || "");
+  if (e?.http === 429) return "O limite gratuito da IA foi atingido por agora. Espere um minuto e tente de novo.";
+  if (/api key|API_KEY|ACCESS_TOKEN/i.test(msg) || e?.http === 401 || e?.http === 403) return "A chave da IA não foi aceita. Avise a equipe do Preço Justo (conferir GEMINI_API_KEY na Vercel).";
+  return `A IA não respondeu agora${e?.http ? ` (código ${e.http})` : ""}. Tente de novo em instantes ou escreva a mensagem em texto.`;
 }
 
 /* ---------- mensagem recebida → partes para a IA ---------- */
@@ -190,9 +240,11 @@ export async function atenderMensagem(msg, env) {
 
   let dados;
   try {
-    dados = limparDadosIA(await perguntarGemini(env.GEMINI_API_KEY, env.GEMINI_MODEL, partes));
-  } catch {
-    await responder("A IA não respondeu agora. Tente de novo em instantes ou escreva a mensagem em texto.");
+    dados = limparDadosIA((await perguntarGemini(env.GEMINI_API_KEY, env.GEMINI_MODEL, partes)).dados);
+  } catch (e) {
+    // Só o código e a mensagem do Google vão para o log da Vercel; nada do que a pessoa mandou.
+    console.error("Gemini falhou:", e?.http, e?.status, String(e?.message || "").slice(0, 200));
+    await responder(avisoErroIA(e));
     return;
   }
 
@@ -221,9 +273,46 @@ export async function atenderMensagem(msg, env) {
 
 /* ---------- função da Vercel ---------- */
 
+// Variáveis coladas com espaço ou quebra de linha no fim também funcionam.
+function lerEnv(e) {
+  const limpo = (v) => (typeof v === "string" ? v.trim().replace(/^["']|["']$/g, "") : v);
+  return {
+    TELEGRAM_BOT_TOKEN: limpo(e.TELEGRAM_BOT_TOKEN),
+    TELEGRAM_WEBHOOK_SECRET: limpo(e.TELEGRAM_WEBHOOK_SECRET),
+    GEMINI_API_KEY: limpo(e.GEMINI_API_KEY),
+    GEMINI_MODEL: limpo(e.GEMINI_MODEL),
+    APP_URL: limpo(e.APP_URL),
+    TELEGRAM_CHATS_PERMITIDOS: e.TELEGRAM_CHATS_PERMITIDOS,
+  };
+}
+
 export default async function handler(req, res) {
-  const env = process.env;
+  const env = lerEnv(process.env);
   const segredo = env.TELEGRAM_WEBHOOK_SECRET;
+
+  // Diagnóstico: testa o Gemini com uma frase fixa e mostra o resultado (ou o erro exato).
+  if (req.method === "GET" && req.query?.diagnostico !== undefined) {
+    if (!segredo || req.query.diagnostico !== segredo) {
+      res.status(404).json({ ok: false });
+      return;
+    }
+    const base = {
+      tokenDoRobo: Boolean(env.TELEGRAM_BOT_TOKEN),
+      chaveDaIA: env.GEMINI_API_KEY ? `${env.GEMINI_API_KEY.slice(0, 4)}… (${env.GEMINI_API_KEY.length} caracteres)` : "faltando",
+      modeloConfigurado: env.GEMINI_MODEL || null,
+    };
+    if (!env.GEMINI_API_KEY) {
+      res.status(200).json({ ok: false, ...base });
+      return;
+    }
+    try {
+      const r = await perguntarGemini(env.GEMINI_API_KEY, env.GEMINI_MODEL, [{ text: "A mensagem é: pago 900 de aluguel" }]);
+      res.status(200).json({ ok: true, ...base, modeloUsado: r.modelo, entendeu: resumirLancamento(limparDadosIA(r.dados)) });
+    } catch (e) {
+      res.status(200).json({ ok: false, ...base, erro: { http: e?.http ?? null, status: e?.status ?? null, mensagem: semChave(e?.message) }, tentativas: e?.tentativas || [] });
+    }
+    return;
+  }
 
   // Ligar o robô: registra este endereço no Telegram, com o segredo, e o menu de comandos.
   if (req.method === "GET") {
