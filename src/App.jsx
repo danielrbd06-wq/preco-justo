@@ -17,12 +17,13 @@ import {
   X,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { excluirComFallback, lerAceiteGuardado, lerComFallback, listarComFallback, salvarComFallback } from "./armazenamento.js";
+import { excluirComFallback, lerAceiteGuardado, lerComFallback, listarComFallback, salvarComFallback, uid } from "./armazenamento.js";
+import { decodificarLancamento, montarCompras, PREFIXO_LANCAR } from "./assistente.js";
 import { computeNegocioDerivado } from "./calculos.js";
 import { AvisoNovaVersao } from "./componentes/AvisoNovaVersao.jsx";
 import { LimiteDeErro, SkeletonCard, useToast } from "./componentes/base.jsx";
 import { FaqLinkContext } from "./componentes/campos.jsx";
-import { PainelDocumentoLegal, PainelExplicacao, TelaAceite } from "./componentes/folhas.jsx";
+import { FolhaAssistente, PainelDocumentoLegal, PainelExplicacao, TelaAceite } from "./componentes/folhas.jsx";
 import { LogoMark, LogoWordmark } from "./componentes/marca.jsx";
 import { gerarDadosExemplo, NEGOCIO_PADRAO } from "./dados/negocio.js";
 import { abaVisivel, CHAVE_MODO, lerModo, MODOS, ModoAppCtx, useModoApp } from "./modoApp.js";
@@ -49,6 +50,19 @@ const Painel = lazy(CARREGAR_ABA.painel);
 const Estoque = lazy(CARREGAR_ABA.estoque);
 const Observatorio = lazy(CARREGAR_ABA.observatorio);
 const Faq = lazy(CARREGAR_ABA.faq);
+
+/* Bloco 24: link do assistente do Telegram (#lancar=...). Lido ao abrir o app */
+/* e quando o endereço muda com o app já aberto.                                */
+function lerLancamentoDoEndereco() {
+  if (typeof window === "undefined") return null;
+  const hash = window.location.hash || "";
+  return hash.startsWith(PREFIXO_LANCAR) ? decodificarLancamento(hash.slice(PREFIXO_LANCAR.length)) : null;
+}
+function limparEndereco() {
+  if (typeof window !== "undefined" && (window.location.hash || "").startsWith(PREFIXO_LANCAR)) {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+}
 
 function EsqueletoAba() {
   return (
@@ -119,6 +133,20 @@ function App({ onSair, nomeEstabelecimento } = {}) {
   const [aceite, setAceite] = useState(() => lerAceite(lerAceiteGuardado()));
   const [aceiteAnterior] = useState(() => Boolean(lerAceiteGuardado()));
   const [documentoLegal, setDocumentoLegal] = useState(null);
+  // Bloco 24: lançamento vindo do assistente do Telegram, esperando confirmação.
+  const [lancamento, setLancamento] = useState(lerLancamentoDoEndereco);
+  // Sobe a cada lançamento para remontar a aba aberta com os dados novos.
+  const [versaoDados, setVersaoDados] = useState(0);
+  useEffect(() => {
+    limparEndereco();
+    const aoMudarEndereco = () => {
+      const d = lerLancamentoDoEndereco();
+      limparEndereco();
+      if (d) setLancamento(d);
+    };
+    window.addEventListener("hashchange", aoMudarEndereco);
+    return () => window.removeEventListener("hashchange", aoMudarEndereco);
+  }, []);
   const aceitarTermos = useCallback(() => {
     const texto = montarAceite();
     try {
@@ -224,6 +252,49 @@ function App({ onSair, nomeEstabelecimento } = {}) {
     });
     setTab("calculadora");
   }, [negocio]);
+
+  // Bloco 24: grava o que a pessoa confirmou na folha do assistente. Negócio e
+  // serviços pelo estado do app; compras direto no Estoque (que lê do aparelho).
+  const confirmarLancamento = useCallback(
+    async (previa) => {
+      const d = lancamento;
+      if (!d) return;
+      const mudaNegocio =
+        d.contasFixas.length > 0 ||
+        d.diasPorMes !== null ||
+        d.horasPorDia !== null ||
+        d.proLabore !== null ||
+        d.regime !== null ||
+        d.dasMei !== null;
+      if (mudaNegocio) {
+        setNegocio(previa.negocio);
+        salvarComFallback("negocio:config", JSON.stringify(previa.negocio));
+      }
+      for (const s of previa.servicos) salvarServico(s.registro);
+      if (d.compras.length > 0) {
+        const chaves = await listarComFallback("produto-revenda:");
+        const existentes = (
+          await Promise.all(
+            chaves.map(async (k) => {
+              try {
+                return JSON.parse((await lerComFallback(k)) || "null");
+              } catch {
+                return null;
+              }
+            }),
+          )
+        ).filter(Boolean);
+        const { produtos, movimentos } = montarCompras(d, existentes, uid);
+        await Promise.all([
+          ...produtos.map((p) => salvarComFallback(`produto-revenda:${p.id}`, JSON.stringify(p))),
+          ...movimentos.map((m) => salvarComFallback(`movimento-estoque:${m.id}`, JSON.stringify(m))),
+        ]);
+      }
+      setVersaoDados((v) => v + 1);
+      setTab(previa.servicos.length > 0 ? "calculadora" : mudaNegocio ? "negocio" : simples ? "calculadora" : "estoque");
+    },
+    [lancamento, salvarServico, simples],
+  );
 
   // A troca de aba é o gatilho do esqueleto de carregamento; a aba sob demanda
   // começa a baixar no mesmo instante (falha aqui é tratada pelo LimiteDeErro).
@@ -369,7 +440,7 @@ function App({ onSair, nomeEstabelecimento } = {}) {
               ) : (
                 <div className="fade-up">
                   <LimiteDeErro
-                    key={`${tab}-${servicoEmEdicao?.id || "novo"}`}
+                    key={`${tab}-${servicoEmEdicao?.id || "novo"}-${versaoDados}`}
                     onReset={() => {
                       setServicoEmEdicao(null);
                       setTab("painel");
@@ -422,6 +493,16 @@ function App({ onSair, nomeEstabelecimento } = {}) {
             />
           )}
           {!aceite && <TelaAceite atualizacao={aceiteAnterior} onAceitar={aceitarTermos} onLer={setDocumentoLegal} />}
+          {lancamento && aceite && negocio && servicos !== null && (
+            <FolhaAssistente
+              dados={lancamento}
+              negocio={negocio}
+              servicos={servicos}
+              simples={simples}
+              onConfirmar={confirmarLancamento}
+              onFechar={() => setLancamento(null)}
+            />
+          )}
           {documentoLegal && <PainelDocumentoLegal documento={documentoLegal} onFechar={() => setDocumentoLegal(null)} />}
         </FaqLinkContext.Provider>
       </ModoAppCtx.Provider>

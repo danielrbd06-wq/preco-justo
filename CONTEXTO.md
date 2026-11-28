@@ -98,6 +98,7 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 | 21 | `App.jsx` dividido por tela (12.400 linhas em 32 arquivos; 186 das 189 declarações com o código idêntico, conferido por script) e abas carregadas sob demanda: primeira tela de 259 → 114 KB compactados | ✅ Implementado (`docs/bloco-21-issue-e-pr.md`) |
 | 22 | Profissões novas da beleza no cadastro (Tranças e Penteados, Sobrancelhas e Cílios, Maquiagem) e rótulos mais amplos (Manicure, Pedicure e Nail Designer; Estética e Depilação), com serviços e insumos sugeridos sem valores | ✅ Implementado (`docs/bloco-22-issue-e-pr.md`) |
 | 23 | Modo simples (escolhido no cadastro ou no menu do topo): 4 abas, Painel com o mês em três números e o faturamento mínimo, seções opcionais escondidas, mesmas contas do completo; exemplo com Progressiva (R$ 199,09), Coloração (R$ 118,99) e Escova (R$ 50,16) | ✅ Implementado (`docs/bloco-23-issue-e-pr.md`) |
+| 24 | Assistente no Telegram (teste): robô em `api/telegram.js` (função da Vercel) com o Gemini entende áudio, foto e texto e responde com o botão "Lançar no Preço Justo" (`#lancar=`); o app mostra a prévia e só grava depois da confirmação (contas fixas, jornada, pró-labore, MEI e DAS, serviços e compras pela foto da nota) | ✅ Implementado (`docs/bloco-24-issue-e-pr.md`) |
 
 ### Esteira de qualidade (Bloco 8) — vale para toda mudança
 - **Toda conta nova ou alterada vai para `src/calculos.js`, com teste em `src/calculos.test.js`.** Os valores esperados devem ser conferidos à mão e explicados no teste. Caminhos de dado faltando ou zerado também ganham teste (bloco "casos-limite"). Piso de cobertura de `calculos.js`, `copiaSeguranca.js` e `termos.js` (Bloco 15): **95% das linhas, 90% das funções e 85% dos ramos**; abaixo disso, a verificação falha.
@@ -117,6 +118,13 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 - Aba nova entra em `CARREGAR_ABA` (sob demanda), a não ser que seja a primeira tela. Biblioteca grande nova só dentro de arquivo carregado sob demanda; o orçamento de 150 KB da primeira tela acusa no CI se escapar.
 - `tests/e2e/sob-demanda.spec.js` confere que a primeira tela não baixa gráficos nem as abas não escolhidas.
 - A cada bloco, `VERSAO_APP` sobe em `src/versao.js`.
+
+### Assistente do Telegram (Bloco 24)
+- `api/telegram.js` é uma função da Vercel (pasta `api/`, fora do app). Recebe o webhook do Telegram, manda áudio, foto ou texto para o Gemini e responde com um resumo e o botão "Lançar no Preço Justo". **Não guarda nada** (nem mensagem, nem arquivo, nem log com conteúdo).
+- `src/assistente.js` tem as funções puras usadas pelos dois lados: limpar o JSON da IA (`limparDadosIA`), montar e ler o link (`montarLinkLancamento`, `decodificarLancamento`), o resumo do robô e a prévia/aplicação no app (`previaLancamento`, `montarCompras`). Testes em `src/assistente.test.js` e `src/assistenteTelegram.test.js` (Telegram e Gemini simulados).
+- O app lê `#lancar=` ao abrir (e no `hashchange`), limpa o endereço e mostra a `FolhaAssistente` (`componentes/folhas.jsx`). Nada é gravado antes de "Lançar no app". E2E: `tests/e2e/assistente.spec.js`.
+- Segredos só nas variáveis de ambiente da Vercel: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `GEMINI_API_KEY` (opcionais: `GEMINI_MODEL`, `APP_URL`, `TELEGRAM_CHATS_PERMITIDOS`). Ligar o robô: abrir `/api/telegram?configurar=<TELEGRAM_WEBHOOK_SECRET>` uma vez.
+- **Privacidade:** na faixa gratuita do Gemini o Google pode ler o conteúdo. Até contratar a faixa paga e revisar os termos com o jurídico, o robô avisa para usar só dados de exemplo. O Aviso de Privacidade do app ainda não cita o assistente.
 
 ### Modo simples e modo completo (Bloco 23) — vale para toda tela nova
 - `src/modoApp.js` guarda o modo (`preco-justo:modo`, fora do `negocio:config`) e expõe `useModoApp()` → `{ simples, mudarModo }`. Quem nunca escolheu fica no completo.
