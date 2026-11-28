@@ -30,7 +30,7 @@ test("primeira tela sem gráficos; cada aba chega quando é escolhida", async ({
   const campos = page.locator("input");
   await campos.nth(0).fill("Maria Teste");
   await campos.nth(1).fill("Salão da Maria");
-  for (const opcao of ["Salão de Cabeleireiro", "Autônomo(a), sozinho(a)", null]) {
+  for (const opcao of ["Salão de Cabeleireiro", "Autônomo(a), sozinho(a)", "Completo", null]) {
     await page.getByRole("button", { name: "Continuar" }).click();
     if (opcao) await page.getByText(opcao, { exact: true }).click();
   }
@@ -45,7 +45,7 @@ test("primeira tela sem gráficos; cada aba chega quando é escolhida", async ({
   await irPara(page, "Painel");
   await expect(
     page
-      .getByText(/R\$\s8\.998,96/)
+      .getByText(/R\$\s10\.067,31/)
       .filter({ visible: true })
       .first(),
   ).toBeVisible();

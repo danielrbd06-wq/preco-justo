@@ -1,16 +1,31 @@
 /* Casca do app: tema, cabeçalho, abas e o que fica por cima da tela.
    Cada aba mora em src/telas/; Painel, Estoque, Observatório e FAQ
    chegam sob demanda (Bloco 21). Mapa dos arquivos: CONTEXTO.md. */
-import { Building2, Calculator, CheckCircle2, HelpCircle, LayoutDashboard, MapPin, Monitor, Moon, Package, Sun, X } from "lucide-react";
+import {
+  Building2,
+  Calculator,
+  CheckCircle2,
+  Feather,
+  HelpCircle,
+  Layers,
+  LayoutDashboard,
+  MapPin,
+  Monitor,
+  Moon,
+  Package,
+  Sun,
+  X,
+} from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { excluirComFallback, lerAceiteGuardado, lerComFallback, listarComFallback, salvarComFallback } from "./armazenamento.js";
 import { computeNegocioDerivado } from "./calculos.js";
 import { AvisoNovaVersao } from "./componentes/AvisoNovaVersao.jsx";
-import { LimiteDeErro, SkeletonCard } from "./componentes/base.jsx";
+import { LimiteDeErro, SkeletonCard, useToast } from "./componentes/base.jsx";
 import { FaqLinkContext } from "./componentes/campos.jsx";
 import { PainelDocumentoLegal, PainelExplicacao, TelaAceite } from "./componentes/folhas.jsx";
 import { LogoMark, LogoWordmark } from "./componentes/marca.jsx";
 import { gerarDadosExemplo, NEGOCIO_PADRAO } from "./dados/negocio.js";
+import { abaVisivel, CHAVE_MODO, lerModo, MODOS, ModoAppCtx, useModoApp } from "./modoApp.js";
 import { Calculadora } from "./telas/calculadora/Calculadora.jsx";
 import { Negocio } from "./telas/negocio/Negocio.jsx";
 import { ThemeCtx, TOKENS, useT } from "./tema.js";
@@ -51,11 +66,18 @@ function App({ onSair, nomeEstabelecimento } = {}) {
     typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)").matches : false,
   );
 
+  // Bloco 23: modo simples ou completo (null = ainda não escolheu; vale o completo).
+  const [modoPref, setModoPref] = useState(null);
+
   useLayoutEffect(() => {
     (async () => {
       const valor = await lerComFallback(CHAVE_TEMA);
       if (valor) setTemaPref(valor);
       setTemaCarregado(true);
+    })();
+    (async () => {
+      const valor = await lerComFallback(CHAVE_MODO);
+      if (valor) setModoPref(valor);
     })();
     if (window.matchMedia) {
       const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -76,6 +98,16 @@ function App({ onSair, nomeEstabelecimento } = {}) {
   const [negocio, setNegocio] = useState(null);
   const [servicos, setServicos] = useState(null);
   const [tab, setTab] = useState("negocio");
+
+  // Trocar de modo nunca apaga nada: só mostra ou esconde abas e seções. Se a
+  // aba aberta some no simples (Estoque, Observatório), vai para a Calculadora.
+  const simples = lerModo(modoPref) === "simples";
+  const mudarModo = useCallback((novo) => {
+    setModoPref(novo);
+    salvarComFallback(CHAVE_MODO, novo);
+    if (novo === "simples") setTab((atual) => (abaVisivel(atual, true) ? atual : "calculadora"));
+  }, []);
+  const contextoModo = useMemo(() => ({ simples, mudarModo }), [simples, mudarModo]);
   // Pergunta do FAQ aberta por cima da tela (a partir de uma dica "?") e
   // pergunta a destacar quando o usuário escolhe ir para a aba FAQ.
   const [explicacaoFaq, setExplicacaoFaq] = useState(null);
@@ -206,18 +238,19 @@ function App({ onSair, nomeEstabelecimento } = {}) {
 
   return (
     <ThemeCtx.Provider value={t}>
-      <FaqLinkContext.Provider value={setExplicacaoFaq}>
-        <AvisoNovaVersao />
-        {/* 100dvh em vez de 100vh: no mobile, 100vh é calculado com a barra de endereço do  */}
-        {/* navegador ESCONDIDA (o maior viewport possível) — não com o que está realmente  */}
-        {/* visível. Como a barra de baixo é fixed;bottom:0, ela ficava posicionada relativa */}
-        {/* a esse viewport maior, empurrada pra fora da área visível até a barra de         */}
-        {/* endereço sumir sozinha (o que só costuma acontecer rolando a tela) — exatamente  */}
-        {/* o "só aparece quando rolo pro final" relatado. 100dvh recalcula ao vivo conforme */}
-        {/* a barra do navegador aparece/some, e é o jeito atual recomendado de resolver     */}
-        {/* isso (suporte já é universal nos navegadores mobile modernos).                   */}
-        <div style={{ background: t.bg, minHeight: "100dvh", color: t.text, transition: "background .2s ease, color .2s ease" }}>
-          <style>{`
+      <ModoAppCtx.Provider value={contextoModo}>
+        <FaqLinkContext.Provider value={setExplicacaoFaq}>
+          <AvisoNovaVersao />
+          {/* 100dvh em vez de 100vh: no mobile, 100vh é calculado com a barra de endereço do  */}
+          {/* navegador ESCONDIDA (o maior viewport possível) — não com o que está realmente  */}
+          {/* visível. Como a barra de baixo é fixed;bottom:0, ela ficava posicionada relativa */}
+          {/* a esse viewport maior, empurrada pra fora da área visível até a barra de         */}
+          {/* endereço sumir sozinha (o que só costuma acontecer rolando a tela) — exatamente  */}
+          {/* o "só aparece quando rolo pro final" relatado. 100dvh recalcula ao vivo conforme */}
+          {/* a barra do navegador aparece/some, e é o jeito atual recomendado de resolver     */}
+          {/* isso (suporte já é universal nos navegadores mobile modernos).                   */}
+          <div style={{ background: t.bg, minHeight: "100dvh", color: t.text, transition: "background .2s ease, color .2s ease" }}>
+            <style>{`
           * { font-family: 'Poppins', sans-serif; }
           .font-poppins { font-family: 'Poppins', sans-serif; }
           .font-num { font-variant-numeric: tabular-nums; }
@@ -318,75 +351,80 @@ function App({ onSair, nomeEstabelecimento } = {}) {
           }
         `}</style>
 
-          <Header
-            temaPref={temaPref}
-            mudarTema={mudarTema}
-            onSair={onSair}
-            nomeEstabelecimento={nomeEstabelecimento}
-            perfil={negocio?.perfil}
-          />
-          <TabNav tab={tab} setTab={setTab} configurado={nd?.configurado} />
+            <Header
+              temaPref={temaPref}
+              mudarTema={mudarTema}
+              onSair={onSair}
+              nomeEstabelecimento={nomeEstabelecimento}
+              perfil={negocio?.perfil}
+            />
+            <TabNav tab={tab} setTab={setTab} configurado={nd?.configurado} simples={simples} />
 
-          <main className="max-w-5xl mx-auto px-4 sm:px-6 pb-24 pt-6" style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}>
-            {tabLoading || !negocio || servicos === null ? (
-              <EsqueletoAba />
-            ) : (
-              <div className="fade-up">
-                <LimiteDeErro
-                  key={`${tab}-${servicoEmEdicao?.id || "novo"}`}
-                  onReset={() => {
-                    setServicoEmEdicao(null);
-                    setTab("painel");
-                  }}
-                >
-                  <Suspense fallback={<EsqueletoAba />}>
-                    {tab === "negocio" && (
-                      <Negocio negocio={negocio} onSalvar={salvarNegocio} servicos={servicos} onCarregarExemplo={carregarExemplo} />
-                    )}
-                    {tab === "calculadora" && (
-                      <Calculadora
-                        nd={nd}
-                        negocioConfigurado={nd?.configurado}
-                        irParaNegocio={() => setTab("negocio")}
-                        servicos={servicos}
-                        onSalvarServico={salvarServico}
-                        onRemoverServico={removerServico}
-                        servicoEmEdicao={servicoEmEdicao}
-                        setServicoEmEdicao={setServicoEmEdicao}
-                        onTerminarEdicao={() => setServicoEmEdicao(null)}
-                      />
-                    )}
-                    {tab === "painel" && (
-                      <Painel
-                        nd={nd}
-                        negocio={negocio}
-                        servicos={servicos}
-                        onRemoverServico={removerServico}
-                        onEditarServico={editarServico}
-                      />
-                    )}
-                    {tab === "estoque" && <Estoque negocio={negocio} onSalvarNegocio={salvarNegocio} />}
-                    {tab === "observatorio" && <Observatorio servicos={servicos} nd={nd} cidadePerfil={negocio?.perfil?.cidade} />}
-                    {tab === "faq" && <Faq alvo={faqAlvo} aceite={aceite} onAbrirDocumento={setDocumentoLegal} />}
-                  </Suspense>
-                </LimiteDeErro>
-              </div>
-            )}
-          </main>
-        </div>
-        {explicacaoFaq && (
-          <PainelExplicacao
-            faqId={explicacaoFaq}
-            onFechar={() => setExplicacaoFaq(null)}
-            onVerFaq={() => {
-              setFaqAlvo({ id: explicacaoFaq, em: Date.now() });
-              setTab("faq");
-            }}
-          />
-        )}
-        {!aceite && <TelaAceite atualizacao={aceiteAnterior} onAceitar={aceitarTermos} onLer={setDocumentoLegal} />}
-        {documentoLegal && <PainelDocumentoLegal documento={documentoLegal} onFechar={() => setDocumentoLegal(null)} />}
-      </FaqLinkContext.Provider>
+            <main
+              className="max-w-5xl mx-auto px-4 sm:px-6 pb-24 pt-6"
+              style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
+            >
+              {tabLoading || !negocio || servicos === null ? (
+                <EsqueletoAba />
+              ) : (
+                <div className="fade-up">
+                  <LimiteDeErro
+                    key={`${tab}-${servicoEmEdicao?.id || "novo"}`}
+                    onReset={() => {
+                      setServicoEmEdicao(null);
+                      setTab("painel");
+                    }}
+                  >
+                    <Suspense fallback={<EsqueletoAba />}>
+                      {tab === "negocio" && (
+                        <Negocio negocio={negocio} onSalvar={salvarNegocio} servicos={servicos} onCarregarExemplo={carregarExemplo} />
+                      )}
+                      {tab === "calculadora" && (
+                        <Calculadora
+                          nd={nd}
+                          negocioConfigurado={nd?.configurado}
+                          irParaNegocio={() => setTab("negocio")}
+                          servicos={servicos}
+                          onSalvarServico={salvarServico}
+                          onRemoverServico={removerServico}
+                          servicoEmEdicao={servicoEmEdicao}
+                          setServicoEmEdicao={setServicoEmEdicao}
+                          onTerminarEdicao={() => setServicoEmEdicao(null)}
+                        />
+                      )}
+                      {tab === "painel" && (
+                        <Painel
+                          nd={nd}
+                          negocio={negocio}
+                          servicos={servicos}
+                          onRemoverServico={removerServico}
+                          onEditarServico={editarServico}
+                        />
+                      )}
+                      {tab === "estoque" && <Estoque negocio={negocio} onSalvarNegocio={salvarNegocio} />}
+                      {tab === "observatorio" && <Observatorio servicos={servicos} nd={nd} cidadePerfil={negocio?.perfil?.cidade} />}
+                      {tab === "faq" && <Faq alvo={faqAlvo} aceite={aceite} onAbrirDocumento={setDocumentoLegal} />}
+                    </Suspense>
+                  </LimiteDeErro>
+                  {simples && tab !== "faq" && negocio.perfil?.segmento && <AvisoModoSimples />}
+                </div>
+              )}
+            </main>
+          </div>
+          {explicacaoFaq && (
+            <PainelExplicacao
+              faqId={explicacaoFaq}
+              onFechar={() => setExplicacaoFaq(null)}
+              onVerFaq={() => {
+                setFaqAlvo({ id: explicacaoFaq, em: Date.now() });
+                setTab("faq");
+              }}
+            />
+          )}
+          {!aceite && <TelaAceite atualizacao={aceiteAnterior} onAceitar={aceitarTermos} onLer={setDocumentoLegal} />}
+          {documentoLegal && <PainelDocumentoLegal documento={documentoLegal} onFechar={() => setDocumentoLegal(null)} />}
+        </FaqLinkContext.Provider>
+      </ModoAppCtx.Provider>
     </ThemeCtx.Provider>
   );
 }
@@ -397,6 +435,9 @@ function App({ onSair, nomeEstabelecimento } = {}) {
 function Header({ temaPref, mudarTema, onSair, nomeEstabelecimento, perfil }) {
   const t = useT();
   const [abertoMenu, setAbertoMenu] = useState(false);
+  const { simples, mudarModo } = useModoApp();
+  const { show, node: toastNode } = useToast();
+  const iconesModo = { simples: Feather, completo: Layers };
   const opcoes = [
     { id: "claro", label: "Claro", icon: Sun },
     { id: "escuro", label: "Escuro", icon: Moon },
@@ -425,7 +466,8 @@ function Header({ temaPref, mudarTema, onSair, nomeEstabelecimento, perfil }) {
           <button
             type="button"
             onClick={() => setAbertoMenu((v) => !v)}
-            aria-label="Configurações de tema"
+            aria-label="Tema e modo do app"
+            aria-expanded={abertoMenu}
             className="btn-press flex items-center justify-center rounded-lg"
             style={{ width: 34, height: 34, background: t.surfaceAlt, color: t.text, border: `1px solid ${t.border}` }}
           >
@@ -433,7 +475,7 @@ function Header({ temaPref, mudarTema, onSair, nomeEstabelecimento, perfil }) {
           </button>
           {abertoMenu && (
             <div
-              className="pop-in absolute right-0 top-11 z-40 rounded-xl p-1.5 w-44"
+              className="pop-in absolute right-0 top-11 z-40 rounded-xl p-1.5 w-48"
               style={{ background: t.surface, border: `1px solid ${t.border}`, boxShadow: t.shadow }}
             >
               <p className="text-[10px] uppercase tracking-wide px-2 pt-1 pb-1.5" style={{ color: t.textMuted }}>
@@ -458,6 +500,32 @@ function Header({ temaPref, mudarTema, onSair, nomeEstabelecimento, perfil }) {
                   </button>
                 );
               })}
+              <div style={{ height: 1, background: t.border, margin: "4px 2px" }} />
+              <p className="text-[10px] uppercase tracking-wide px-2 pt-1 pb-1.5" style={{ color: t.textMuted }}>
+                Modo do app
+              </p>
+              {MODOS.map((m) => {
+                const Icon = iconesModo[m.id];
+                const ativo = (m.id === "simples") === simples;
+                return (
+                  <button
+                    type="button"
+                    key={m.id}
+                    onClick={() => {
+                      setAbertoMenu(false);
+                      if (ativo) return;
+                      mudarModo(m.id);
+                      show(m.id === "simples" ? "Modo simples: só o essencial na tela" : "Modo completo: todas as abas e contas");
+                    }}
+                    className="btn-press w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-left"
+                    style={{ background: ativo ? t.primarySoft : "transparent", color: ativo ? t.primaryText : t.text }}
+                    aria-pressed={ativo}
+                  >
+                    <Icon size={15} /> {m.label}
+                    {ativo && <CheckCircle2 size={13} className="ml-auto" />}
+                  </button>
+                );
+              })}
               {onSair && (
                 <>
                   <div style={{ height: 1, background: t.border, margin: "4px 2px" }} />
@@ -478,7 +546,35 @@ function Header({ temaPref, mudarTema, onSair, nomeEstabelecimento, perfil }) {
           )}
         </div>
       </div>
+      {toastNode}
     </header>
+  );
+}
+
+/* Bloco 23: lembrete discreto no fim das telas do modo simples — diz que as   */
+/* contas são as mesmas e leva ao completo com um toque.                       */
+function AvisoModoSimples() {
+  const t = useT();
+  const { mudarModo } = useModoApp();
+  return (
+    <div
+      className="no-print mt-6 rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs"
+      style={{ background: t.surfaceAlt, color: t.textMuted, border: `1px dashed ${t.border}` }}
+    >
+      <Feather size={14} className="shrink-0" style={{ color: t.primaryText }} />
+      <p className="flex-1 min-w-0" style={{ minWidth: "12rem" }}>
+        <strong style={{ color: t.text }}>Modo simples.</strong> As contas são as mesmas do completo; só aparece menos coisa na tela. DRE,
+        pontos de equilíbrio, estoque e observatório ficam no modo completo.
+      </p>
+      <button
+        type="button"
+        onClick={() => mudarModo("completo")}
+        className="btn-press touch-target rounded-lg px-3 py-1.5 text-xs font-semibold shrink-0"
+        style={{ background: t.surface, color: t.primaryText, border: `1px solid ${t.border}` }}
+      >
+        Ver o modo completo
+      </button>
+    </div>
   );
 }
 
@@ -492,12 +588,12 @@ const TAB_ITEMS = [
 ];
 
 /* Nav de topo (pills) — tablet/desktop, >= 640px. Mesmo comportamento de sempre. */
-function TabNavTopo({ tab, setTab, configurado }) {
+function TabNavTopo({ tab, setTab, configurado, itens }) {
   const t = useT();
   return (
     <nav className="hidden sm:block max-w-5xl mx-auto px-4 sm:px-6 mt-4 overflow-x-auto no-print">
       <div className="flex gap-1 p-1 rounded-xl w-fit" style={{ background: t.surfaceAlt }}>
-        {TAB_ITEMS.map((it) => {
+        {itens.map((it) => {
           const Icon = it.icon;
           const active = tab === it.id;
           const precisaAtencao = it.id === "negocio" && !configurado;
@@ -528,19 +624,20 @@ function TabNavTopo({ tab, setTab, configurado }) {
 
 /* Barra fixa no rodapé — mobile, < 640px. Alcance de polegar em vez do topo da tela.  */
 /* Reaproveita o mesmo TAB_ITEMS e a mesma lógica de "precisa atenção" do nav de topo. */
-function TabNavRodape({ tab, setTab, configurado }) {
+function TabNavRodape({ tab, setTab, configurado, itens }) {
   const t = useT();
   return (
     <nav
-      className="sm:hidden fixed bottom-0 inset-x-0 z-40 no-print grid grid-cols-6"
+      className="sm:hidden fixed bottom-0 inset-x-0 z-40 no-print grid"
       style={{
+        gridTemplateColumns: `repeat(${itens.length}, minmax(0, 1fr))`,
         background: t.surface,
         borderTop: `1px solid ${t.border}`,
         paddingBottom: "env(safe-area-inset-bottom)",
         boxShadow: t.shadow,
       }}
     >
-      {TAB_ITEMS.map((it) => {
+      {itens.map((it) => {
         const Icon = it.icon;
         const active = tab === it.id;
         const precisaAtencao = it.id === "negocio" && !configurado;
@@ -566,11 +663,12 @@ function TabNavRodape({ tab, setTab, configurado }) {
   );
 }
 
-function TabNav({ tab, setTab, configurado }) {
+function TabNav({ tab, setTab, configurado, simples }) {
+  const itens = TAB_ITEMS.filter((it) => abaVisivel(it.id, simples));
   return (
     <>
-      <TabNavTopo tab={tab} setTab={setTab} configurado={configurado} />
-      <TabNavRodape tab={tab} setTab={setTab} configurado={configurado} />
+      <TabNavTopo tab={tab} setTab={setTab} configurado={configurado} itens={itens} />
+      <TabNavRodape tab={tab} setTab={setTab} configurado={configurado} itens={itens} />
     </>
   );
 }

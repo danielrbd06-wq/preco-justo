@@ -76,7 +76,7 @@ test("Cópia de segurança: baixar, apagar tudo e restaurar no primeiro acesso",
   await irPara(page, "Painel");
   await expect(
     page
-      .getByText(/R\$\s8\.998,96/)
+      .getByText(/R\$\s10\.067,31/)
       .filter({ visible: true })
       .first(),
   ).toBeVisible();

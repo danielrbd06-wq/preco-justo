@@ -1,5 +1,5 @@
 /* Perguntas e respostas do FAQ. As dicas "?" de todas as telas abrem estas respostas. */
-import { Building2, Calculator, Landmark, LayoutDashboard, MapPin, PiggyBank } from "lucide-react";
+import { Building2, Calculator, Feather, Landmark, LayoutDashboard, MapPin, PiggyBank } from "lucide-react";
 
 /* ======================================================================= */
 /* Aba: FAQ                                                                */
@@ -441,6 +441,30 @@ export const FAQ_DADOS = [
           {
             tipo: "texto",
             texto: `Um concorrente pode praticar um preço mais baixo porque tem aluguel menor, ou porque, sem saber, está com margem de contribuição negativa naquele serviço. Copiar o preço sem saber qual dessas situações é a real significa importar o problema do concorrente para o seu negócio. O Observatório deve ser usado para entender o posicionamento do seu preço na região — não para substituir o cálculo dos seus próprios custos.`,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    categoria: "Usando o app",
+    icon: Feather,
+    perguntas: [
+      {
+        id: "modo-simples",
+        pergunta: "Qual a diferença entre o modo simples e o modo completo?",
+        blocos: [
+          {
+            tipo: "texto",
+            texto: `O modo simples mostra só o essencial: o preço de cada serviço na Calculadora e, no Painel, o mês em três números (quanto entra, quanto sai e quanto sobra) e o mínimo que você precisa faturar para não ter prejuízo. O modo completo mostra também o DRE, os três pontos de equilíbrio, a alavancagem, a projeção do ano, a evolução dos meses, o estoque, o observatório de preços e as planilhas.`,
+          },
+          {
+            tipo: "texto",
+            texto: `As contas são as mesmas nos dois modos. O simples só esconde telas e seções: nada é apagado, e o que você já preencheu numa seção escondida continua entrando no cálculo. Para trocar, toque no botão do canto de cima da tela (o do tema) e escolha "Simples" ou "Completo".`,
+          },
+          {
+            tipo: "exemplo",
+            texto: `Quem atende sozinha e quer saber se o preço da escova paga as contas pode começar no simples. Quando quiser comparar os preços da concorrência ou controlar o estoque de produtos, é só passar para o completo: os serviços e os fechamentos já cadastrados continuam lá.`,
           },
         ],
       },
