@@ -20,7 +20,11 @@
 import { lancamentoVazio, limparDadosIA, montarLinkLancamento, resumirLancamento } from "../src/assistente.js";
 
 const APP_URL_PADRAO = "https://precojustofinal.vercel.app";
-const MODELOS_RESERVA = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+// Do mais forte ao mais leve: se um estiver fora do ar ou sobrecarregado, tenta o próximo.
+const MODELOS_RESERVA = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash"];
+// Erros passageiros do Google (sobrecarga, limite por modelo): vale tentar de novo ou outro modelo.
+const PASSAGEIRO = new Set([429, 500, 502, 503, 504]);
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const TAMANHO_MAXIMO_ARQUIVO = 15 * 1024 * 1024;
 
 const BOAS_VINDAS = [
@@ -127,11 +131,13 @@ function lerJson(texto) {
   return JSON.parse(limpo.slice(ini, fim + 1));
 }
 
-async function perguntarGemini(chave, modeloPreferido, partes) {
+async function perguntarGemini(chave, modeloPreferido, partes, { pausaMs = 1200 } = {}) {
   const modelos = [...new Set([modeloPreferido, ...MODELOS_RESERVA].filter(Boolean))];
   let ultimoErro = null;
   const tentativas = [];
-  for (const modelo of modelos) {
+  let repetiu = false;
+  for (let i = 0; i < modelos.length; i++) {
+    const modelo = modelos[i];
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": chave },
@@ -145,8 +151,16 @@ async function perguntarGemini(chave, modeloPreferido, partes) {
       const msg = semChave(erro?.error?.message);
       const status = erro?.error?.status || null;
       tentativas.push({ modelo, http: r.status, status, mensagem: msg });
-      // Modelo inexistente ou fora da faixa gratuita: tenta o próximo da lista.
-      if (modeloIndisponivel(r.status, msg)) {
+      // Sobrecarga no primeiro modelo: espera um pouco e tenta o mesmo de novo, uma vez.
+      if (PASSAGEIRO.has(r.status) && i === 0 && !repetiu) {
+        repetiu = true;
+        await esperar(pausaMs);
+        i -= 1;
+        ultimoErro = new ErroIA(r.status, status, msg);
+        continue;
+      }
+      // Modelo inexistente, fora da faixa gratuita ou sobrecarregado: tenta o próximo da lista.
+      if (modeloIndisponivel(r.status, msg) || PASSAGEIRO.has(r.status)) {
         ultimoErro = new ErroIA(r.status, status, msg);
         ultimoErro.tentativas = tentativas;
         continue;
@@ -174,6 +188,7 @@ async function perguntarGemini(chave, modeloPreferido, partes) {
 function avisoErroIA(e) {
   const msg = String(e?.message || "");
   if (e?.http === 429) return "O limite gratuito da IA foi atingido por agora. Espere um minuto e tente de novo.";
+  if (e?.http >= 500) return "A IA do Google está sobrecarregada neste momento. Tente de novo em um minuto.";
   if (/api key|API_KEY|ACCESS_TOKEN/i.test(msg) || e?.http === 401 || e?.http === 403) return "A chave da IA não foi aceita. Avise a equipe do Preço Justo (conferir GEMINI_API_KEY na Vercel).";
   return `A IA não respondeu agora${e?.http ? ` (código ${e.http})` : ""}. Tente de novo em instantes ou escreva a mensagem em texto.`;
 }
