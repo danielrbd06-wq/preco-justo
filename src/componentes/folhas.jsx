@@ -1,7 +1,10 @@
 /* Folhas que abrem por cima da tela: explicação do FAQ, documentos legais
    e a tela de aceite dos termos (Bloco 12). */
-import { Calculator, CheckCircle2, Download, FileText, HelpCircle, Info, ShieldCheck, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Bot, Calculator, CheckCircle2, Download, FileText, HelpCircle, Info, ShieldCheck, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { uid } from "../armazenamento.js";
+import { previaLancamento } from "../assistente.js";
+import { fmtBRL } from "../calculos.js";
 import { encontrarPerguntaFaq } from "../dados/faq.js";
 import { TOKENS, useT } from "../tema.js";
 import { DATA_TERMOS, DOCUMENTOS_LEGAIS, RESUMO_ACEITE, VERSAO_TERMOS } from "../termos.js";
@@ -348,6 +351,195 @@ export function TelaAceite({ atualizacao, onAceitar, onLer }) {
           </button>
         ))}
       </div>
+    </PainelFolha>
+  );
+}
+
+/* ======================================================================= */
+/* Assistente do Telegram (Bloco 24): o link do robô abre esta folha, que  */
+/* mostra o que vai mudar no app. Nada é gravado antes de "Lançar no app". */
+/* ======================================================================= */
+function SecaoPrevia({ titulo, children }) {
+  const t = useT();
+  return (
+    <div className="mb-4">
+      <p className="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: t.textMuted }}>
+        {titulo}
+      </p>
+      <ul className="space-y-1.5">{children}</ul>
+    </div>
+  );
+}
+
+function LinhaPrevia({ principal, detalhe, valor }) {
+  const t = useT();
+  return (
+    <li className="flex items-start justify-between gap-3 rounded-xl px-3 py-2" style={{ background: t.surfaceAlt }}>
+      <span className="min-w-0">
+        <span className="text-sm font-medium block" style={{ color: t.text }}>
+          {principal}
+        </span>
+        {detalhe && (
+          <span className="text-[11px] block mt-0.5" style={{ color: t.textMuted }}>
+            {detalhe}
+          </span>
+        )}
+      </span>
+      {valor && (
+        <span className="font-num text-sm font-semibold shrink-0 whitespace-nowrap" style={{ color: t.text }}>
+          {valor}
+        </span>
+      )}
+    </li>
+  );
+}
+
+const horas = (h) => `${String(h).replace(".", ",")} h`;
+
+export function FolhaAssistente({ dados, negocio, servicos, simples, onConfirmar, onFechar }) {
+  const t = useT();
+  const [etapa, setEtapa] = useState("conferir"); // conferir | lancando | pronto
+  const fecharRef = useRef(null);
+  // Ids gerados uma vez: os mesmos da prévia vão para o app ao confirmar.
+  const previa = useMemo(() => previaLancamento(negocio, servicos, dados, uid), [negocio, servicos, dados]);
+  const temJornada =
+    dados.diasPorMes !== null || dados.horasPorDia !== null || dados.proLabore !== null || dados.regime !== null || dados.dasMei !== null;
+
+  const lancar = async () => {
+    setEtapa("lancando");
+    await onConfirmar(previa);
+    setEtapa("pronto");
+    setTimeout(() => fecharRef.current?.(), 1100);
+  };
+
+  return (
+    <PainelFolha
+      tituloId="folha-assistente-titulo"
+      onFechar={onFechar}
+      dispensavel={etapa === "conferir"}
+      rotuloFechar="Cancelar e fechar"
+      cabecalho={
+        <>
+          <p className="text-[11px] font-medium inline-flex items-center gap-1" style={{ color: t.primaryText }}>
+            <Bot size={12} /> Assistente do Telegram (teste)
+          </p>
+          <p id="folha-assistente-titulo" className="text-sm font-semibold mt-1" style={{ color: t.text }}>
+            Confira antes de lançar no app
+          </p>
+        </>
+      }
+      rodape={(fechar) => {
+        fecharRef.current = fechar;
+        if (etapa === "pronto") {
+          return (
+            <p
+              className="pop-in flex items-center justify-center gap-1.5 text-sm font-semibold py-1.5"
+              role="status"
+              style={{ color: t.successText }}
+            >
+              <CheckCircle2 size={16} /> Pronto! Lançado no app.
+            </p>
+          );
+        }
+        return (
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => fechar()}
+              disabled={etapa === "lancando"}
+              className="btn-press rounded-xl px-4 py-2 text-xs font-semibold"
+              style={{ background: t.surfaceAlt, color: t.textMuted }}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={lancar}
+              disabled={etapa === "lancando"}
+              aria-busy={etapa === "lancando"}
+              className="btn-press rounded-xl px-4 py-2 text-xs font-semibold"
+              style={{ background: t.success, color: t.onSuccess, opacity: etapa === "lancando" ? 0.85 : 1 }}
+            >
+              {etapa === "lancando" ? "Lançando…" : "Lançar no app"}
+            </button>
+          </div>
+        );
+      }}
+    >
+      {previa.mudancas.length > 0 && (
+        <SecaoPrevia titulo="Contas fixas (Negócio)">
+          {previa.mudancas.map((m) => (
+            <LinhaPrevia
+              key={`${m.nome}-${m.destino || "nova"}`}
+              principal={m.nome}
+              detalhe={m.destino ? `entra em "${m.destino}"${m.antes !== null ? `, que tinha ${fmtBRL(m.antes)}` : ""}` : "conta nova"}
+              valor={fmtBRL(m.valor)}
+            />
+          ))}
+        </SecaoPrevia>
+      )}
+      {temJornada && (
+        <SecaoPrevia titulo="Jornada, pró-labore e imposto (Negócio)">
+          {dados.diasPorMes !== null && <LinhaPrevia principal="Dias de trabalho por mês" valor={String(dados.diasPorMes)} />}
+          {dados.horasPorDia !== null && <LinhaPrevia principal="Horas por dia" valor={horas(dados.horasPorDia)} />}
+          {dados.proLabore !== null && <LinhaPrevia principal="Pró-labore (o que você retira)" valor={fmtBRL(dados.proLabore)} />}
+          {(dados.regime !== null || dados.dasMei !== null) && (
+            <LinhaPrevia
+              principal="Regime de imposto"
+              detalhe={dados.regime === "simples" ? "complete o faturamento dos últimos 12 meses no Negócio" : null}
+              valor={dados.regime === "simples" ? "Simples Nacional" : "MEI"}
+            />
+          )}
+          {dados.dasMei !== null && <LinhaPrevia principal="DAS do MEI por mês" valor={fmtBRL(dados.dasMei)} />}
+        </SecaoPrevia>
+      )}
+      {previa.servicos.length > 0 && (
+        <SecaoPrevia titulo="Serviços (Calculadora)">
+          {previa.servicos.map(({ registro, existente, calc }) => {
+            const partes = [
+              existente ? "atualiza o serviço" : "serviço novo",
+              `${horas(registro.horasPorAtendimento)} por atendimento`,
+              registro.atendimentosMes > 0 ? `${registro.atendimentosMes} por mês` : null,
+            ].filter(Boolean);
+            const semVolume = calc.status === "sem-volume";
+            return (
+              <LinhaPrevia
+                key={registro.id}
+                principal={registro.nome}
+                detalhe={
+                  semVolume
+                    ? `${partes.join(" · ")}. Falta dizer quantos faz por mês: complete na Calculadora.`
+                    : calc.status === "ok"
+                      ? `${partes.join(" · ")}${registro.modo === "ja-tenho" ? " · preço que você cobra" : " · preço sugerido"}`
+                      : `${partes.join(" · ")}. Complete o Negócio para o app calcular o preço.`
+                }
+                valor={calc.status === "ok" ? fmtBRL(calc.preco) : null}
+              />
+            );
+          })}
+        </SecaoPrevia>
+      )}
+      {dados.compras.length > 0 && (
+        <SecaoPrevia titulo="Compras (Estoque)">
+          {dados.compras.map((c) => (
+            <LinhaPrevia
+              key={`${c.nome}-${c.quantidade}-${c.valorUnitario}`}
+              principal={c.nome}
+              detalhe={`${String(c.quantidade).replace(".", ",")} × ${fmtBRL(c.valorUnitario)}`}
+              valor={fmtBRL(c.quantidade * c.valorUnitario)}
+            />
+          ))}
+          {simples && (
+            <li className="text-[11px] px-1" style={{ color: t.textMuted }}>
+              O Estoque aparece no modo completo (botão do canto de cima).
+            </li>
+          )}
+        </SecaoPrevia>
+      )}
+      <p className="text-[11px] flex gap-1.5 items-start" style={{ color: t.textMuted }}>
+        <ShieldCheck size={13} className="shrink-0 mt-px" /> Os dados chegaram pelo link do assistente e ficam só neste aparelho. Dá para
+        mudar tudo depois, nas telas do app.
+      </p>
     </PainelFolha>
   );
 }

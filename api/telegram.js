@@ -1,0 +1,269 @@
+/* ======================================================================= */
+/* Robô do Telegram do Preço Justo (Bloco 24) — função da Vercel.           */
+/* A empreendedora manda texto, áudio ou foto; o Gemini transforma em JSON; */
+/* o robô responde com um resumo e o botão "Lançar no Preço Justo", que     */
+/* abre o app com os dados no endereço (#lancar=). Nada é guardado aqui:    */
+/* nem mensagem, nem áudio, nem foto, nem log com o conteúdo.               */
+/*                                                                          */
+/* Variáveis de ambiente (configuradas na Vercel, nunca no código):         */
+/*   TELEGRAM_BOT_TOKEN       token do @BotFather                           */
+/*   TELEGRAM_WEBHOOK_SECRET  segredo que o Telegram manda em cada chamada   */
+/*   GEMINI_API_KEY           chave do Google AI Studio                     */
+/*   GEMINI_MODEL             opcional; padrão gemini-3.6-flash             */
+/*   APP_URL                  opcional; padrão https://precojustofinal.vercel.app */
+/*   TELEGRAM_CHATS_PERMITIDOS opcional; ids separados por vírgula          */
+/* Ligar o robô (uma vez): abrir                                            */
+/*   https://precojustofinal.vercel.app/api/telegram?configurar=<SEGREDO>   */
+/* ======================================================================= */
+import { lancamentoVazio, limparDadosIA, montarLinkLancamento, resumirLancamento } from "../src/assistente.js";
+
+const APP_URL_PADRAO = "https://precojustofinal.vercel.app";
+const MODELOS_RESERVA = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+const TAMANHO_MAXIMO_ARQUIVO = 15 * 1024 * 1024;
+
+const BOAS_VINDAS = [
+  "Oi! Eu sou o assistente do Preço Justo (versão de teste).",
+  "",
+  "Me mande um áudio, uma foto ou uma mensagem, por exemplo:",
+  "• \"Pago 900 de aluguel, 150 de luz e 180 de contador. Trabalho 6 dias por semana, 8 horas, e quero tirar 2 mil por mês.\"",
+  "• \"A escova leva 1 hora, gasto 9 e 50 de produto e faço umas 70 por mês.\"",
+  "• A foto da nota da compra de produtos.",
+  "",
+  "Eu respondo com um botão que lança tudo no app. Nada fica guardado aqui: os dados vão para o seu celular.",
+  "",
+  "Atenção: nesta fase de teste, a IA usada é a gratuita do Google, que pode ler o conteúdo. Use só dados de exemplo e não mande nomes, telefones ou documentos pessoais.",
+].join("\n");
+
+const PROMPT = `Você ajuda profissionais da beleza (cabeleireira, barbearia, manicure, estética) a preencher um app de preços.
+Leia a mensagem (texto, transcrição de áudio ou foto) e devolva SÓ um JSON com este formato:
+{
+  "contasFixas": [{"nome": "Aluguel", "valor": 900}],
+  "diasPorMes": 26,
+  "horasPorDia": 8,
+  "proLabore": 2000,
+  "regime": "mei",
+  "dasMei": 76.9,
+  "servicos": [{"nome": "Escova", "horas": 1, "atendimentosMes": 70, "precoCobrado": null, "materiais": [{"nome": "Produtos", "valor": 9.5}]}],
+  "compras": [{"nome": "Tinta 60g", "quantidade": 2, "valorUnitario": 28}],
+  "observacao": ""
+}
+Regras:
+- Valores em reais, como número (9 e 50 = 9.5; mil e duzentos = 1200).
+- Só preencha o que a pessoa disse ou o que aparece na foto. Nunca invente valor, quantidade ou tempo: use null ou lista vazia.
+- contasFixas: contas que se pagam todo mês (aluguel, luz, água, internet, contador, telefone, sistema). Conta de luz, água ou internet em foto vira uma conta fixa com o valor total. O DAS do MEI NÃO entra aqui.
+- regime: "mei" se a pessoa disser que é MEI; "simples" se disser Simples Nacional; null se não disser. dasMei: valor mensal do DAS do MEI, se disser.
+- diasPorMes: "6 dias por semana" = 26; "5 dias por semana" = 22. horasPorDia: horas de trabalho por dia.
+- proLabore: quanto a pessoa quer retirar para si por mês.
+- servicos: cada serviço com o tempo de um atendimento em horas (meia hora = 0.5; 1h30 = 1.5), quantos faz por mês, o preço que já cobra (se disser) e o gasto de material por atendimento.
+- compras: itens de nota fiscal ou cupom de compra; valorUnitario = valor do item dividido pela quantidade. Ignore impostos, descontos e totais.
+- observacao: frase curta em português dizendo o que faltou ou o que não deu para entender (vazio se estiver tudo claro).`;
+
+/* ---------- Telegram ---------- */
+
+async function telegram(token, metodo, corpo) {
+  const r = await fetch(`https://api.telegram.org/bot${token}/${metodo}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(corpo),
+  });
+  return r.json().catch(() => ({ ok: false }));
+}
+
+async function baixarArquivo(token, fileId) {
+  const info = await telegram(token, "getFile", { file_id: fileId });
+  const caminho = info?.result?.file_path;
+  if (!info?.ok || !caminho) throw new Error("arquivo indisponível");
+  if (N_(info.result.file_size) > TAMANHO_MAXIMO_ARQUIVO) throw new Error("arquivo grande demais");
+  const r = await fetch(`https://api.telegram.org/file/bot${token}/${caminho}`);
+  if (!r.ok) throw new Error("download falhou");
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.length > TAMANHO_MAXIMO_ARQUIVO) throw new Error("arquivo grande demais");
+  return Buffer.from(bytes).toString("base64");
+}
+
+const N_ = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+/* ---------- Gemini ---------- */
+
+function textoDaResposta(json) {
+  const partes = json?.candidates?.[0]?.content?.parts || [];
+  return partes
+    .filter((p) => typeof p.text === "string" && !p.thought)
+    .map((p) => p.text)
+    .join("")
+    .trim();
+}
+
+function lerJson(texto) {
+  const limpo = texto
+    .replace(/^```(?:json)?/i, "")
+    .replace(/```$/, "")
+    .trim();
+  const ini = limpo.indexOf("{");
+  const fim = limpo.lastIndexOf("}");
+  if (ini === -1 || fim <= ini) throw new Error("resposta sem JSON");
+  return JSON.parse(limpo.slice(ini, fim + 1));
+}
+
+async function perguntarGemini(chave, modeloPreferido, partes) {
+  const modelos = [...new Set([modeloPreferido, ...MODELOS_RESERVA].filter(Boolean))];
+  let ultimoErro = null;
+  for (const modelo of modelos) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": chave },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: PROMPT }, ...partes] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0 },
+      }),
+    });
+    // Modelo inexistente ou fora da faixa gratuita: tenta o próximo da lista.
+    if (r.status === 404 || r.status === 400) {
+      ultimoErro = new Error(`modelo ${modelo}: ${r.status}`);
+      continue;
+    }
+    if (!r.ok) throw new Error(`Gemini respondeu ${r.status}`);
+    return lerJson(textoDaResposta(await r.json()));
+  }
+  throw ultimoErro || new Error("nenhum modelo disponível");
+}
+
+/* ---------- mensagem recebida → partes para a IA ---------- */
+
+async function partesDaMensagem(token, msg) {
+  if (msg.voice || msg.audio) {
+    const a = msg.voice || msg.audio;
+    return [{ text: "A mensagem é este áudio:" }, { inlineData: { mimeType: a.mime_type || "audio/ogg", data: await baixarArquivo(token, a.file_id) } }];
+  }
+  if (Array.isArray(msg.photo) && msg.photo.length) {
+    const foto = msg.photo[msg.photo.length - 1]; // a maior resolução vem por último
+    const legenda = msg.caption ? [{ text: `Legenda da foto: ${msg.caption}` }] : [];
+    return [{ text: "A mensagem é esta foto:" }, ...legenda, { inlineData: { mimeType: "image/jpeg", data: await baixarArquivo(token, foto.file_id) } }];
+  }
+  if (msg.document && /^image\//.test(msg.document.mime_type || "")) {
+    return [{ text: "A mensagem é esta foto:" }, { inlineData: { mimeType: msg.document.mime_type, data: await baixarArquivo(token, msg.document.file_id) } }];
+  }
+  if (typeof msg.text === "string" && msg.text.trim()) return [{ text: `A mensagem é: ${msg.text.slice(0, 4000)}` }];
+  return null;
+}
+
+/* ---------- atendimento de uma mensagem ---------- */
+
+export async function atenderMensagem(msg, env) {
+  const token = env.TELEGRAM_BOT_TOKEN;
+  const chatId = msg?.chat?.id;
+  if (!chatId) return;
+  const responder = (text, extra = {}) => telegram(token, "sendMessage", { chat_id: chatId, text, ...extra });
+
+  const permitidos = String(env.TELEGRAM_CHATS_PERMITIDOS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (permitidos.length && !permitidos.includes(String(chatId))) {
+    await responder("Este assistente ainda está em teste fechado. Fale com a equipe do Preço Justo para participar.");
+    return;
+  }
+
+  const comando = typeof msg.text === "string" ? msg.text.trim().split(/\s+/)[0].toLowerCase() : "";
+  if (comando === "/start" || comando === "/ajuda") {
+    await responder(BOAS_VINDAS);
+    return;
+  }
+
+  if (!env.GEMINI_API_KEY) {
+    await responder("O assistente ainda não está configurado (falta a chave da IA). Avise a equipe do Preço Justo.");
+    return;
+  }
+
+  await telegram(token, "sendChatAction", { chat_id: chatId, action: "typing" });
+  let partes;
+  try {
+    partes = await partesDaMensagem(token, msg);
+  } catch {
+    await responder("Não consegui baixar o arquivo. Tente mandar de novo (áudio ou foto de até 15 MB).");
+    return;
+  }
+  if (!partes) {
+    await responder("Por enquanto eu entendo texto, áudio e foto. Mande /ajuda para ver exemplos.");
+    return;
+  }
+
+  let dados;
+  try {
+    dados = limparDadosIA(await perguntarGemini(env.GEMINI_API_KEY, env.GEMINI_MODEL, partes));
+  } catch {
+    await responder("A IA não respondeu agora. Tente de novo em instantes ou escreva a mensagem em texto.");
+    return;
+  }
+
+  if (lancamentoVazio(dados)) {
+    await responder(
+      [dados.observacao || "Não encontrei valores para lançar.", "", "Exemplo: \"aluguel 900, luz 150; a escova leva 1 hora e gasto 9 e 50 de produto\"."].join("\n"),
+    );
+    return;
+  }
+
+  const { link, dados: cabem, cortadas, cabe } = montarLinkLancamento(dados, env.APP_URL || APP_URL_PADRAO);
+  const linhas = [
+    "Entendi isto:",
+    ...resumirLancamento(cabem).map((l) => `• ${l}`),
+    ...(cortadas > 0 ? ["", `A nota tinha muitos itens: mandei os ${cabem.compras.length} primeiros. Mande o resto numa segunda foto.`] : []),
+    ...(dados.observacao ? ["", dados.observacao] : []),
+    "",
+    "Toque no botão para conferir e lançar no app. Nada fica guardado aqui.",
+  ];
+  if (!cabe) {
+    await responder("A mensagem tem informação demais para um botão só. Mande em partes menores.");
+    return;
+  }
+  await responder(linhas.join("\n"), { reply_markup: { inline_keyboard: [[{ text: "Lançar no Preço Justo", url: link }]] } });
+}
+
+/* ---------- função da Vercel ---------- */
+
+export default async function handler(req, res) {
+  const env = process.env;
+  const segredo = env.TELEGRAM_WEBHOOK_SECRET;
+
+  // Ligar o robô: registra este endereço no Telegram, com o segredo, e o menu de comandos.
+  if (req.method === "GET") {
+    const pedido = req.query?.configurar;
+    if (!segredo || !env.TELEGRAM_BOT_TOKEN || pedido !== segredo) {
+      res.status(404).json({ ok: false });
+      return;
+    }
+    const base = String(env.APP_URL || APP_URL_PADRAO).replace(/\/+$/, "");
+    const webhook = await telegram(env.TELEGRAM_BOT_TOKEN, "setWebhook", {
+      url: `${base}/api/telegram`,
+      secret_token: segredo,
+      allowed_updates: ["message"],
+      drop_pending_updates: true,
+    });
+    await telegram(env.TELEGRAM_BOT_TOKEN, "setMyCommands", {
+      commands: [
+        { command: "start", description: "Como usar o assistente" },
+        { command: "ajuda", description: "Exemplos de mensagens" },
+      ],
+    });
+    res.status(200).json({ ok: !!webhook?.ok, descricao: webhook?.description || null, endereco: `${base}/api/telegram` });
+    return;
+  }
+
+  if (req.method !== "POST") {
+    res.status(405).json({ ok: false });
+    return;
+  }
+  // Só o Telegram conhece o segredo: qualquer outra chamada é recusada.
+  if (!segredo || req.headers?.["x-telegram-bot-api-secret-token"] !== segredo || !env.TELEGRAM_BOT_TOKEN) {
+    res.status(401).json({ ok: false });
+    return;
+  }
+
+  const update = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  try {
+    if (update.message) await atenderMensagem(update.message, env);
+  } catch {
+    // Sem log do conteúdo (privacidade). Responde 200 para o Telegram não repetir a mensagem.
+  }
+  res.status(200).json({ ok: true });
+}

@@ -468,6 +468,28 @@ export const FAQ_DADOS = [
           },
         ],
       },
+      {
+        id: "assistente-telegram",
+        pergunta: "Como funciona o assistente no Telegram?",
+        blocos: [
+          {
+            tipo: "texto",
+            texto: `É um robô no Telegram que preenche o app por você. Mande um áudio, uma foto ou uma mensagem: as contas fixas do mês, quantos dias e horas você trabalha, quanto quer retirar, o tempo e o material de cada serviço, ou a foto da nota de compra de produtos. Ele responde com um resumo e o botão "Lançar no Preço Justo".`,
+          },
+          {
+            tipo: "texto",
+            texto: `O botão abre o app e mostra uma lista do que vai mudar. Nada é gravado antes de você tocar em "Lançar no app", e dá para corrigir tudo depois, nas telas. As contas fixas entram no Negócio, os serviços na Calculadora e as compras no Estoque.`,
+          },
+          {
+            tipo: "texto",
+            texto: `Privacidade: o robô não guarda suas mensagens; os dados vão pelo link direto para o seu celular. Nesta fase de teste, a IA que entende áudio e foto é a gratuita do Google, que pode ler o conteúdo. Por isso, use só dados de exemplo e não mande nomes, telefones ou documentos pessoais.`,
+          },
+          {
+            tipo: "exemplo",
+            texto: `Áudio: "Pago 900 de aluguel, 150 de luz e 180 de contador. Trabalho 6 dias por semana, 8 horas, e quero tirar 2 mil por mês. A escova leva 1 hora, gasto 9 e 50 de produto e faço umas 70 por mês." O app recebe as três contas, a jornada de 26 dias de 8 horas, o pró-labore e a escova com o preço calculado.`,
+          },
+        ],
+      },
     ],
   },
 ];
