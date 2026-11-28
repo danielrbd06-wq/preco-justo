@@ -35,6 +35,7 @@ import {
 import { CaixaSemaforo, Girando, SkeletonCard, useAcaoComProgresso, useToast } from "../../componentes/base.jsx";
 import { FaqLinkContext, useBalaoAncorado } from "../../componentes/campos.jsx";
 import { GraficoRoscaPreco } from "../../componentes/GraficoRoscaPreco.jsx";
+import { useModoApp } from "../../modoApp.js";
 import { anexarAbasObservatorio, carregarXLSX, lerDadosObservatorio } from "../../planilhas.js";
 import { useT } from "../../tema.js";
 import { DRECard } from "./DRECard.jsx";
@@ -42,12 +43,16 @@ import { EvolucaoComparativos } from "./Evolucao.jsx";
 import { FechamentoMensal } from "./FechamentoMensal.jsx";
 import { MESES } from "./meses.js";
 import { ProjecaoCaixa } from "./ProjecaoCaixa.jsx";
+import { ResumoSimples } from "./ResumoSimples.jsx";
 
 /* ======================================================================= */
 /* Aba: Painel                                                             */
 /* ======================================================================= */
 export default function Painel({ nd, negocio, servicos, onRemoverServico, onEditarServico }) {
   const t = useT();
+  // Bloco 23: no modo simples, o Painel mostra o mês em três números, os serviços
+  // em prejuízo e o fechamento do mês; o resto fica no modo completo.
+  const { simples } = useModoApp();
   const [sazonalidade, setSazonalidade] = useState(Array(12).fill(100));
   const [fechamentos, setFechamentos] = useState(null);
   const { show, node: toastNode } = useToast();
@@ -348,16 +353,18 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
           Exportar este painel
         </p>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={exportarExcel}
-            disabled={gerandoExcel}
-            aria-busy={gerandoExcel}
-            className="btn-press inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
-            style={{ background: t.success, color: t.onSuccess, opacity: gerandoExcel ? 0.85 : 1 }}
-          >
-            {gerandoExcel ? <Girando /> : <Download size={13} />} {gerandoExcel ? "Gerando planilha…" : "Baixar Excel"}
-          </button>
+          {!simples && (
+            <button
+              type="button"
+              onClick={exportarExcel}
+              disabled={gerandoExcel}
+              aria-busy={gerandoExcel}
+              className="btn-press inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+              style={{ background: t.success, color: t.onSuccess, opacity: gerandoExcel ? 0.85 : 1 }}
+            >
+              {gerandoExcel ? <Girando /> : <Download size={13} />} {gerandoExcel ? "Gerando planilha…" : "Baixar Excel"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => window.print()}
@@ -375,32 +382,36 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
           >
             <Share2 size={13} /> Compartilhar
           </button>
-          <button
-            type="button"
-            onClick={exportarMemorial}
-            className="btn-press touch-target inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
-            style={{ background: t.surfaceAlt, color: t.text, border: `1px solid ${t.border}` }}
-          >
-            <Printer size={13} /> Memorial de cálculo (PDF)
-          </button>
+          {!simples && (
+            <button
+              type="button"
+              onClick={exportarMemorial}
+              className="btn-press touch-target inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+              style={{ background: t.surfaceAlt, color: t.text, border: `1px solid ${t.border}` }}
+            >
+              <Printer size={13} /> Memorial de cálculo (PDF)
+            </button>
+          )}
         </div>
       </div>
 
-      <div id="memorial-calculo-wrapper" style={{ display: "none" }}>
-        <MemorialCalculo
-          negocio={negocio}
-          nd={nd}
-          dre={dre}
-          peContabilRS={peContabilRS}
-          peFinanceiroRS={peFinanceiroRS}
-          peEconomicoRS={peEconomicoRS}
-          custoOportunidadeMes={custoOportunidadeMes}
-          margemSeguranca={margemSeguranca}
-          gao={gao}
-          pontoEquilibrioMix={pontoEquilibrioMix}
-          margemContribuicaoPonderada={margemContribuicaoPonderada}
-        />
-      </div>
+      {!simples && (
+        <div id="memorial-calculo-wrapper" style={{ display: "none" }}>
+          <MemorialCalculo
+            negocio={negocio}
+            nd={nd}
+            dre={dre}
+            peContabilRS={peContabilRS}
+            peFinanceiroRS={peFinanceiroRS}
+            peEconomicoRS={peEconomicoRS}
+            custoOportunidadeMes={custoOportunidadeMes}
+            margemSeguranca={margemSeguranca}
+            gao={gao}
+            pontoEquilibrioMix={pontoEquilibrioMix}
+            margemContribuicaoPonderada={margemContribuicaoPonderada}
+          />
+        </div>
+      )}
 
       <div className="conteudo-normal-painel">
         {/* space-y-3: os cards desta área ficavam colados uns nos outros (sem espaço   */}
@@ -409,7 +420,7 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
           <p className="text-[11px]" style={{ color: t.textMuted }}>
             Recalculado com as configurações atuais do Negócio — mude um custo fixo ou o regime tributário e tudo aqui se atualiza sozinho.
           </p>
-          <DRECard dre={dre} />
+          {simples ? <ResumoSimples dre={dre} pontoEquilibrioMes={peContabilRS} proLabore={N(nd.proLabore)} /> : <DRECard dre={dre} />}
 
           {dre.qtdInvalidos > 0 && (
             <div className="pop-in flex gap-2 items-start rounded-xl p-3 text-sm" style={{ background: t.dangerSoft, color: t.danger }}>
@@ -422,95 +433,101 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
             </div>
           )}
 
-          <EscadaPontoEquilibrio
-            receita={dre.receitaBruta}
-            cobrado={{ valorCobrado: dre.valorCobrado, cotaParteParceiros: dre.cotaParteParceiros }}
-            rcm={dre.rcm}
-            financeiro={peFinanceiroRS}
-            contabil={peContabilRS}
-            economico={peEconomicoRS}
-            capitalInvestido={N(negocio.capitalInvestido)}
-            taxaRetorno={N(negocio.taxaRetorno)}
-            custoNaoCaixa={nd.custoFixoNaoCaixa}
-            margemSeguranca={margemSeguranca}
-          />
+          {!simples && (
+            <EscadaPontoEquilibrio
+              receita={dre.receitaBruta}
+              cobrado={{ valorCobrado: dre.valorCobrado, cotaParteParceiros: dre.cotaParteParceiros }}
+              rcm={dre.rcm}
+              financeiro={peFinanceiroRS}
+              contabil={peContabilRS}
+              economico={peEconomicoRS}
+              capitalInvestido={N(negocio.capitalInvestido)}
+              taxaRetorno={N(negocio.taxaRetorno)}
+              custoNaoCaixa={nd.custoFixoNaoCaixa}
+              margemSeguranca={margemSeguranca}
+            />
+          )}
 
-          <div className="grid sm:grid-cols-2 gap-3">
-            <IndicadorCard titulo="Ponto de Equilíbrio Ponderado (Mix de Serviços)" icon={TrendingUp}>
-              {servicosValidos.length === 0 || margemContribuicaoPonderada <= 0 ? (
-                <p className="text-xs" style={{ color: t.textMuted }}>
-                  —
-                </p>
-              ) : (
-                <>
-                  <p className="font-num text-2xl font-bold" style={{ color: t.text }}>
-                    {Number.isFinite(pontoEquilibrioMix) ? Math.ceil(pontoEquilibrioMix) : "—"}
-                    <span className="text-xs font-medium" style={{ color: t.textMuted }}>
-                      {" "}
-                      atendimentos/mês
-                    </span>
+          {!simples && (
+            <div className="grid sm:grid-cols-2 gap-3">
+              <IndicadorCard titulo="Ponto de Equilíbrio Ponderado (Mix de Serviços)" icon={TrendingUp}>
+                {servicosValidos.length === 0 || margemContribuicaoPonderada <= 0 ? (
+                  <p className="text-xs" style={{ color: t.textMuted }}>
+                    —
                   </p>
-                  <div className="mt-2 rounded-lg p-2" style={{ background: t.primarySoft }}>
-                    <p className="text-[10px]" style={{ color: t.primaryText }}>
-                      MCP — Margem de Contribuição Ponderada
+                ) : (
+                  <>
+                    <p className="font-num text-2xl font-bold" style={{ color: t.text }}>
+                      {Number.isFinite(pontoEquilibrioMix) ? Math.ceil(pontoEquilibrioMix) : "—"}
+                      <span className="text-xs font-medium" style={{ color: t.textMuted }}>
+                        {" "}
+                        atendimentos/mês
+                      </span>
                     </p>
-                    <p className="font-num text-sm font-bold" style={{ color: t.primaryText }}>
-                      {fmtBRL(margemContribuicaoPonderada)} <span className="text-[10px] font-normal">/ atendimento</span>
+                    <div className="mt-2 rounded-lg p-2" style={{ background: t.primarySoft }}>
+                      <p className="text-[10px]" style={{ color: t.primaryText }}>
+                        MCP — Margem de Contribuição Ponderada
+                      </p>
+                      <p className="font-num text-sm font-bold" style={{ color: t.primaryText }}>
+                        {fmtBRL(margemContribuicaoPonderada)} <span className="text-[10px] font-normal">/ atendimento</span>
+                      </p>
+                    </div>
+                    <p className="text-[11px] mt-2" style={{ color: t.textMuted }}>
+                      soma de todos os serviços, na proporção real de atendimentos/mês entre eles
                     </p>
-                  </div>
-                  <p className="text-[11px] mt-2" style={{ color: t.textMuted }}>
-                    soma de todos os serviços, na proporção real de atendimentos/mês entre eles
-                  </p>
-                </>
-              )}
-              <p className="text-[10px] mt-2" style={{ color: t.textMuted }}>
-                <b>Método:</b> cada serviço pesa no mix conforme sua fatia de atendimentos/mês; a MCP é a soma (peso × margem de
-                contribuição unitária) de cada um. Ponto de equilíbrio = custo fixo total ÷ MCP. (Padoveze, Contabilidade Gerencial.)
-              </p>
-            </IndicadorCard>
-            <IndicadorCard
-              titulo="Alavancagem operacional (GAO)"
-              icon={TrendingDown}
-              info={{
-                texto:
-                  "Mostra o quanto o resultado do negócio varia, em %, pra cada 1% de variação na receita — custo fixo alto costuma deixar o GAO mais alto (mais sensível a oscilar as vendas).",
-                referencia: "Perez Jr., Oliveira e Costa, Gestão Estratégica de Custos",
-              }}
-            >
-              {gao === null ? (
-                <p className="text-xs" style={{ color: t.textMuted }}>
-                  Operando abaixo do ponto de equilíbrio.
+                  </>
+                )}
+                <p className="text-[10px] mt-2" style={{ color: t.textMuted }}>
+                  <b>Método:</b> cada serviço pesa no mix conforme sua fatia de atendimentos/mês; a MCP é a soma (peso × margem de
+                  contribuição unitária) de cada um. Ponto de equilíbrio = custo fixo total ÷ MCP. (Padoveze, Contabilidade Gerencial.)
                 </p>
-              ) : (
-                <>
-                  <p className="font-num text-2xl font-bold" style={{ color: t.text }}>
-                    {gao.toFixed(2)}x
+              </IndicadorCard>
+              <IndicadorCard
+                titulo="Alavancagem operacional (GAO)"
+                icon={TrendingDown}
+                info={{
+                  texto:
+                    "Mostra o quanto o resultado do negócio varia, em %, pra cada 1% de variação na receita — custo fixo alto costuma deixar o GAO mais alto (mais sensível a oscilar as vendas).",
+                  referencia: "Perez Jr., Oliveira e Costa, Gestão Estratégica de Custos",
+                }}
+              >
+                {gao === null ? (
+                  <p className="text-xs" style={{ color: t.textMuted }}>
+                    Operando abaixo do ponto de equilíbrio.
                   </p>
-                  <p className="text-xs mt-1" style={{ color: t.textMuted }}>
-                    cada 1% de variação na receita muda o resultado em ~{gao.toFixed(1)}%
-                  </p>
-                </>
-              )}
-            </IndicadorCard>
-          </div>
+                ) : (
+                  <>
+                    <p className="font-num text-2xl font-bold" style={{ color: t.text }}>
+                      {gao.toFixed(2)}x
+                    </p>
+                    <p className="text-xs mt-1" style={{ color: t.textMuted }}>
+                      cada 1% de variação na receita muda o resultado em ~{gao.toFixed(1)}%
+                    </p>
+                  </>
+                )}
+              </IndicadorCard>
+            </div>
+          )}
 
-          <div className="grid sm:grid-cols-2 gap-3">
-            <IndicadorCard titulo="Margem média entre serviços" icon={TrendingUp}>
-              {margemMedia === null ? (
-                <p className="text-xs" style={{ color: t.textMuted }}>
-                  —
-                </p>
-              ) : (
-                <>
-                  <p className="font-num text-2xl font-bold" style={{ color: t.text }}>
-                    {fmtPct(margemMedia)}
+          <div className={simples ? "" : "grid sm:grid-cols-2 gap-3"}>
+            {!simples && (
+              <IndicadorCard titulo="Margem média entre serviços" icon={TrendingUp}>
+                {margemMedia === null ? (
+                  <p className="text-xs" style={{ color: t.textMuted }}>
+                    —
                   </p>
-                  <p className="text-xs mt-1" style={{ color: t.textMuted }}>
-                    média simples entre os {servicosValidos.length} serviços válidos
-                  </p>
-                </>
-              )}
-            </IndicadorCard>
+                ) : (
+                  <>
+                    <p className="font-num text-2xl font-bold" style={{ color: t.text }}>
+                      {fmtPct(margemMedia)}
+                    </p>
+                    <p className="text-xs mt-1" style={{ color: t.textMuted }}>
+                      média simples entre os {servicosValidos.length} serviços válidos
+                    </p>
+                  </>
+                )}
+              </IndicadorCard>
+            )}
             <IndicadorCard titulo="Serviços em prejuízo" icon={AlertTriangle}>
               <p className="font-num text-2xl font-bold" style={{ color: servicosEmPrejuizo.length > 0 ? t.danger : t.successText }}>
                 {servicosEmPrejuizo.length}
@@ -527,7 +544,7 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
             </IndicadorCard>
           </div>
 
-          <ProjecaoCaixa dre={dre} sazonalidade={sazonalidade} onChange={salvarSazonalidade} fechamentos={fechamentos} />
+          {!simples && <ProjecaoCaixa dre={dre} sazonalidade={sazonalidade} onChange={salvarSazonalidade} fechamentos={fechamentos} />}
           <div className="mt-4">
             <FechamentoMensal
               nd={nd}
@@ -539,36 +556,40 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
               profissionais={negocio.profissionais}
             />
           </div>
-          <div className="mt-4">
-            <EvolucaoComparativos
-              nd={nd}
-              servicos={servicos}
-              fechamentos={fechamentos}
-              sazonalidade={sazonalidade}
-              pontoEquilibrio={peContabilRS}
-            />
-          </div>
+          {!simples && (
+            <div className="mt-4">
+              <EvolucaoComparativos
+                nd={nd}
+                servicos={servicos}
+                fechamentos={fechamentos}
+                sazonalidade={sazonalidade}
+                pontoEquilibrio={peContabilRS}
+              />
+            </div>
+          )}
         </div>
 
-        <div className="rounded-2xl p-5 no-print" style={cardStyle}>
-          <p className="text-sm font-semibold mb-3" style={{ color: t.text }}>
-            Comparativo entre serviços
-          </p>
-          <ResponsiveContainer width="100%" height={Math.max(180, chartData.length * 46)}>
-            <BarChart data={chartData} layout="vertical" margin={{ left: 8, right: 16 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={t.border} horizontal={false} />
-              <XAxis type="number" tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11, fill: t.textMuted }} />
-              <YAxis type="category" dataKey="name" width={130} tick={{ fontSize: 11, fill: t.textMuted }} />
-              <Tooltip
-                formatter={(v) => fmtBRL(v)}
-                contentStyle={{ fontSize: 12, borderRadius: 8, background: t.surface, border: `1px solid ${t.border}`, color: t.text }}
-              />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="Preço" fill={t.secondary} radius={[0, 4, 4, 0]} />
-              <Bar dataKey="Margem" fill={t.success} radius={[0, 4, 4, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        {!simples && (
+          <div className="rounded-2xl p-5 no-print" style={cardStyle}>
+            <p className="text-sm font-semibold mb-3" style={{ color: t.text }}>
+              Comparativo entre serviços
+            </p>
+            <ResponsiveContainer width="100%" height={Math.max(180, chartData.length * 46)}>
+              <BarChart data={chartData} layout="vertical" margin={{ left: 8, right: 16 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={t.border} horizontal={false} />
+                <XAxis type="number" tickFormatter={(v) => `R$${v}`} tick={{ fontSize: 11, fill: t.textMuted }} />
+                <YAxis type="category" dataKey="name" width={130} tick={{ fontSize: 11, fill: t.textMuted }} />
+                <Tooltip
+                  formatter={(v) => fmtBRL(v)}
+                  contentStyle={{ fontSize: 12, borderRadius: 8, background: t.surface, border: `1px solid ${t.border}`, color: t.text }}
+                />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="Preço" fill={t.secondary} radius={[0, 4, 4, 0]} />
+                <Bar dataKey="Margem" fill={t.success} radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
 
         <div className="grid sm:grid-cols-2 gap-4 no-print">
           {servicosCalc.map((s) => (

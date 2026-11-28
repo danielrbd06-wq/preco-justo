@@ -96,6 +96,8 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 | 19 | Knip, Commitlint e teste de mutação (Stryker): 20 testes novos de fórmula; pontuação de mutação das contas 67,7% → 83,9% | ✅ Implementado (`docs/bloco-19-issue-e-pr.md`) |
 | 20 | Teste automático de acessibilidade (axe, WCAG 2.1 AA, 2 temas × 2 tamanhos) e correções: contraste dos botões, "?" fora do botão das seções, abas da Calculadora, rolagem pelo teclado | ✅ Implementado (`docs/bloco-20-issue-e-pr.md`) |
 | 21 | `App.jsx` dividido por tela (12.400 linhas em 32 arquivos; 186 das 189 declarações com o código idêntico, conferido por script) e abas carregadas sob demanda: primeira tela de 259 → 114 KB compactados | ✅ Implementado (`docs/bloco-21-issue-e-pr.md`) |
+| 22 | Profissões novas da beleza no cadastro (Tranças e Penteados, Sobrancelhas e Cílios, Maquiagem) e rótulos mais amplos (Manicure, Pedicure e Nail Designer; Estética e Depilação), com serviços e insumos sugeridos sem valores | ✅ Implementado (`docs/bloco-22-issue-e-pr.md`) |
+| 23 | Modo simples (escolhido no cadastro ou no menu do topo): 4 abas, Painel com o mês em três números e o faturamento mínimo, seções opcionais escondidas, mesmas contas do completo; exemplo com Progressiva (R$ 199,09), Coloração (R$ 118,99) e Escova (R$ 50,16) | ✅ Implementado (`docs/bloco-23-issue-e-pr.md`) |
 
 ### Esteira de qualidade (Bloco 8) — vale para toda mudança
 - **Toda conta nova ou alterada vai para `src/calculos.js`, com teste em `src/calculos.test.js`.** Os valores esperados devem ser conferidos à mão e explicados no teste. Caminhos de dado faltando ou zerado também ganham teste (bloco "casos-limite"). Piso de cobertura de `calculos.js`, `copiaSeguranca.js` e `termos.js` (Bloco 15): **95% das linhas, 90% das funções e 85% dos ramos**; abaixo disso, a verificação falha.
@@ -115,6 +117,12 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 - Aba nova entra em `CARREGAR_ABA` (sob demanda), a não ser que seja a primeira tela. Biblioteca grande nova só dentro de arquivo carregado sob demanda; o orçamento de 150 KB da primeira tela acusa no CI se escapar.
 - `tests/e2e/sob-demanda.spec.js` confere que a primeira tela não baixa gráficos nem as abas não escolhidas.
 - A cada bloco, `VERSAO_APP` sobe em `src/versao.js`.
+
+### Modo simples e modo completo (Bloco 23) — vale para toda tela nova
+- `src/modoApp.js` guarda o modo (`preco-justo:modo`, fora do `negocio:config`) e expõe `useModoApp()` → `{ simples, mudarModo }`. Quem nunca escolheu fica no completo.
+- **O modo só esconde; nunca muda conta nem apaga dado.** Seção ou aba nova decide se aparece no simples (`{!simples && …}`); as contas continuam em `src/calculos.js`, iguais para os dois.
+- Abas do simples: Negócio, Calculadora, Painel e FAQ (`abaVisivel`). Aba nova entra no completo por padrão.
+- `tests/e2e/modo-simples.spec.js` confere as abas, o Painel simples, a troca pelo menu, a persistência e que a "Sobra" do simples é o resultado operacional do DRE.
 
 ### Acessibilidade (Bloco 20) — vale para toda tela nova
 - `tests/e2e/acessibilidade.spec.js` roda o axe-core (WCAG 2.1 A e AA) nas telas principais, nos temas claro e escuro, no celular e no computador. Tela ou estado novo importante entra nessa lista. Ficam fora só o logotipo (`data-logotipo`, exceção de logotipo da WCAG 1.4.3) e o mapa do Leaflet.

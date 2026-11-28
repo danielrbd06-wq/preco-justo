@@ -17,6 +17,7 @@ import { useToast } from "../../componentes/base.jsx";
 import { CAMPO, Campo, CampoNumero, CampoPct } from "../../componentes/campos.jsx";
 import { BannerNaoSalvo, IndicadorAutoSalvar, useAutoSalvar, useRascunho } from "../../componentes/salvamento.jsx";
 import { custosVariaveisIniciaisPorSegmento, TEMPLATES_SERVICO, TEMPLATES_SERVICO_POR_SEGMENTO } from "../../dados/segmentos.js";
+import { useModoApp } from "../../modoApp.js";
 import { useT } from "../../tema.js";
 import { BibliotecaServicos, ComparativoPacote, ComparativoPreco, MontadorPacote } from "./Biblioteca.jsx";
 import { BlocoComissaoETaxa, ListaCustosVariaveis } from "./CustosEComissao.jsx";
@@ -128,6 +129,8 @@ export function Calculadora({
   onTerminarEdicao,
 }) {
   const t = useT();
+  // Bloco 23: no modo simples, o simulador "e se o preço mudar?" fica escondido.
+  const { simples } = useModoApp();
   // Valores de um serviço novo; dependem do negócio (segmento, comissão e taxa médias).
   const segmentoNegocio = nd?.perfil?.segmento;
   const temComissaoEquipe = !!nd?.comissaoEquipe;
@@ -866,7 +869,7 @@ export function Calculadora({
                     preco={resultadoB.preco}
                   />
                 )}
-                {resultadoB.status === "ok" && (
+                {resultadoB.status === "ok" && !simples && (
                   <SimuladorSensibilidade
                     precoBase={resultadoB.preco}
                     custosVariaveis={custosVariaveis}
@@ -1222,7 +1225,7 @@ export function Calculadora({
                       preco={resultadoB.preco}
                     />
                   )}
-                  {resultadoB.status === "ok" && (
+                  {resultadoB.status === "ok" && !simples && (
                     <SimuladorSensibilidade
                       precoBase={resultadoB.preco}
                       custosVariaveis={custosVariaveis}

@@ -42,6 +42,8 @@ export const NEGOCIO_PADRAO = {
 /* markup-divisor) pra fechar num resultado positivo e plausível pra um     */
 /* salão pequeno de 2 profissionais — não são dado de mercado nem promessa  */
 /* de valor real, só um cenário ilustrativo totalmente editável depois.     */
+/* Com a configuração abaixo: receita R$ 10.067,31, resultado R$ 326,06 e   */
+/* ponto de equilíbrio contábil R$ 9.222,62 (conferidos em tests/e2e).      */
 /* ======================================================================= */
 export function gerarDadosExemplo() {
   const negocio = {
@@ -67,39 +69,29 @@ export function gerarDadosExemplo() {
   };
 
   const agora = Date.now();
+  // Bloco 23: os três serviços mais citados nas conversas com cabeleireiras, com
+  // preço calculado perto do que elas contaram cobrar (progressiva ~R$ 200,
+  // coloração ~R$ 120, escova ~R$ 50). O preço sai do motor de cálculo a partir
+  // dos custos abaixo; "precoConfirmado" é esse mesmo resultado, conferido.
   const servicos = [
     {
       id: uid(),
-      nome: "Corte Masculino",
+      nome: "Progressiva",
       categoria: "Cabelo",
       criadoEm: agora,
       editadoEm: agora,
       modo: "descobrir",
-      custosVariaveis: [{ id: uid(), nome: "Produtos (gel, pomada)", modo: "direto", valor: "3" }],
+      custosVariaveis: [
+        { id: uid(), nome: "Produto de progressiva (por aplicação)", modo: "direto", valor: "40" },
+        { id: uid(), nome: "Shampoo antirresíduo e máscara", modo: "direto", valor: "6" },
+      ],
       comissaoPct: 30,
       taxaCartaoPct: 3,
       margemPct: 25,
-      horasPorAtendimento: 0.5,
-      atendimentosMes: 120,
+      horasPorAtendimento: 3,
+      atendimentosMes: 15,
       precoCobrado: null,
-      precoConfirmado: 20.22,
-      precoSeparadoReferencia: null,
-    },
-    {
-      id: uid(),
-      nome: "Escova",
-      categoria: "Cabelo",
-      criadoEm: agora,
-      editadoEm: agora,
-      modo: "descobrir",
-      custosVariaveis: [{ id: uid(), nome: "Produto finalizador", modo: "direto", valor: "5" }],
-      comissaoPct: 30,
-      taxaCartaoPct: 3,
-      margemPct: 25,
-      horasPorAtendimento: 1,
-      atendimentosMes: 55,
-      precoCobrado: null,
-      precoConfirmado: 37.66,
+      precoConfirmado: 199.09,
       precoSeparadoReferencia: null,
     },
     {
@@ -110,16 +102,36 @@ export function gerarDadosExemplo() {
       editadoEm: agora,
       modo: "descobrir",
       custosVariaveis: [
-        { id: uid(), nome: "Tinta e oxidante", modo: "direto", valor: "35" },
+        { id: uid(), nome: "Tinta e oxidante", modo: "direto", valor: "28" },
         { id: uid(), nome: "Luvas e touca", modo: "direto", valor: "2" },
       ],
       comissaoPct: 30,
       taxaCartaoPct: 3,
-      margemPct: 30,
+      margemPct: 25,
       horasPorAtendimento: 1.5,
-      atendimentosMes: 28,
+      atendimentosMes: 30,
       precoCobrado: null,
-      precoConfirmado: 160.76,
+      precoConfirmado: 118.99,
+      precoSeparadoReferencia: null,
+    },
+    {
+      id: uid(),
+      nome: "Escova",
+      categoria: "Cabelo",
+      criadoEm: agora,
+      editadoEm: agora,
+      modo: "descobrir",
+      custosVariaveis: [
+        { id: uid(), nome: "Shampoo e condicionador", modo: "direto", valor: "4.5" },
+        { id: uid(), nome: "Finalizador e protetor térmico", modo: "direto", valor: "5" },
+      ],
+      comissaoPct: 30,
+      taxaCartaoPct: 3,
+      margemPct: 25,
+      horasPorAtendimento: 1,
+      atendimentosMes: 70,
+      precoCobrado: null,
+      precoConfirmado: 50.16,
       precoSeparadoReferencia: null,
     },
   ];

@@ -41,6 +41,7 @@ import { baixarCopiaSeguranca, IndicadorAutoSalvar, useAutoSalvar, useAvisoNaoSa
 import { lerCopia } from "../../copiaSeguranca.js";
 import { REFERENCIA_SALARIAL } from "../../dados/referencias.js";
 import { MODELOS_OPERACAO, SEGMENTOS, termoEstabelecimento } from "../../dados/segmentos.js";
+import { useModoApp } from "../../modoApp.js";
 import { GRADIENTE, useT } from "../../tema.js";
 import { OnboardingPerfil } from "./Onboarding.jsx";
 
@@ -535,6 +536,10 @@ function CopiaSeguranca({ soRestaurar = false }) {
 
 export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
   const t = useT();
+  // Bloco 23: no modo simples, as seções opcionais (insumos compartilhados,
+  // referência sindical e ponto de equilíbrio econômico) ficam escondidas.
+  // O que já estiver preenchido nelas continua valendo nas contas.
+  const { simples } = useModoApp();
   const [n, setN] = useState(negocio);
   const { show, node: toastNode } = useToast();
   const nd = useMemo(() => computeNegocioDerivado(n), [n]);
@@ -945,43 +950,45 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
           <FormasPagamento recebimento={n.recebimento || {}} onChange={updateRecebimento} />
         </SecaoColapsavel>
 
-        <SecaoColapsavel
-          resumo={`${(n.insumosCompartilhados || []).length} cadastrado(s)`}
-          titulo="Insumos compartilhados entre serviços"
-          icon={Sparkles}
-        >
-          <p className="text-[11px] mb-2" style={{ color: t.textMuted }}>
-            Coisas como shampoo, touca ou luva costumam ser usadas em vários serviços. Cadastre aqui uma vez só — depois, em cada serviço na
-            Calculadora, você escolhe "Compartilhado" e diz o quanto aquele serviço específico usa.
-          </p>
-          <div className="space-y-2">
-            {(n.insumosCompartilhados || []).map((item) => (
-              <ItemInsumoCompartilhado
-                key={item.id}
-                item={item}
-                onChange={(novo) =>
-                  setN({ ...n, insumosCompartilhados: n.insumosCompartilhados.map((i) => (i.id === novo.id ? novo : i)) })
-                }
-                onRemove={() => setN({ ...n, insumosCompartilhados: n.insumosCompartilhados.filter((i) => i.id !== item.id) })}
-              />
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              setN({ ...n, insumosCompartilhados: [...(n.insumosCompartilhados || []), { id: uid(), nome: "", modo: "duracao" }] })
-            }
-            className="btn-press mt-2 inline-flex items-center gap-1 text-xs font-medium rounded-lg px-2.5 py-1.5"
-            style={{ color: t.primaryText, background: t.primarySoft }}
+        {!simples && (
+          <SecaoColapsavel
+            resumo={`${(n.insumosCompartilhados || []).length} cadastrado(s)`}
+            titulo="Insumos compartilhados entre serviços"
+            icon={Sparkles}
           >
-            <Plus size={13} /> adicionar insumo compartilhado
-          </button>
-          {(n.insumosCompartilhados || []).length === 0 && (
-            <p className="text-[11px] mt-2" style={{ color: t.textMuted }}>
-              Nenhum ainda — opcional. Sem isso, cada serviço continua com seus próprios custos, sem compartilhar nada.
+            <p className="text-[11px] mb-2" style={{ color: t.textMuted }}>
+              Coisas como shampoo, touca ou luva costumam ser usadas em vários serviços. Cadastre aqui uma vez só — depois, em cada serviço
+              na Calculadora, você escolhe "Compartilhado" e diz o quanto aquele serviço específico usa.
             </p>
-          )}
-        </SecaoColapsavel>
+            <div className="space-y-2">
+              {(n.insumosCompartilhados || []).map((item) => (
+                <ItemInsumoCompartilhado
+                  key={item.id}
+                  item={item}
+                  onChange={(novo) =>
+                    setN({ ...n, insumosCompartilhados: n.insumosCompartilhados.map((i) => (i.id === novo.id ? novo : i)) })
+                  }
+                  onRemove={() => setN({ ...n, insumosCompartilhados: n.insumosCompartilhados.filter((i) => i.id !== item.id) })}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setN({ ...n, insumosCompartilhados: [...(n.insumosCompartilhados || []), { id: uid(), nome: "", modo: "duracao" }] })
+              }
+              className="btn-press mt-2 inline-flex items-center gap-1 text-xs font-medium rounded-lg px-2.5 py-1.5"
+              style={{ color: t.primaryText, background: t.primarySoft }}
+            >
+              <Plus size={13} /> adicionar insumo compartilhado
+            </button>
+            {(n.insumosCompartilhados || []).length === 0 && (
+              <p className="text-[11px] mt-2" style={{ color: t.textMuted }}>
+                Nenhum ainda — opcional. Sem isso, cada serviço continua com seus próprios custos, sem compartilhar nada.
+              </p>
+            )}
+          </SecaoColapsavel>
+        )}
 
         <SecaoColapsavel
           resumo={`${nd.horasTotais || 0}h/mês`}
@@ -1047,41 +1054,43 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
           )}
         </SecaoColapsavel>
 
-        <SecaoColapsavel resumo="consulta" titulo="Referência salarial sindical (consulta)" icon={Landmark}>
-          <div className="flex gap-2 items-start rounded-xl p-3 text-xs mb-3" style={{ background: t.warningSoft, color: t.warningText }}>
-            <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-            <span>
-              Essa convenção vale para o Estado da Bahia, <b>exceto Salvador e municípios com sindicato patronal próprio</b> — o que
-              provavelmente inclui Feira de Santana (que tem o SINDBEFS). Use como referência de contexto, não como número automático — nada
-              aqui entra em nenhum cálculo sozinho.
-            </span>
-          </div>
-          <div className="space-y-1">
-            {REFERENCIA_SALARIAL.pisos.map((p) => (
-              <div
-                key={p.funcao}
-                className="flex items-center justify-between text-xs py-1"
-                style={{ borderBottom: `1px solid ${t.border}` }}
-              >
-                <span style={{ color: t.textMuted }}>{p.funcao}</span>
-                <span className="font-num font-medium" style={{ color: t.text }}>
-                  {fmtBRL(p.valor)}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="flex items-center justify-between text-xs py-2 mt-1" style={{ color: t.textMuted }}>
-            <span>{REFERENCIA_SALARIAL.beneficio.nome}</span>
-            <span className="font-num font-medium shrink-0 ml-2" style={{ color: t.text }}>
-              {fmtBRL(REFERENCIA_SALARIAL.beneficio.valor)}/mês
-            </span>
-          </div>
-          <div className="text-[11px] mt-1">
-            <Selo tipo="legal">
-              {REFERENCIA_SALARIAL.fonte} — {REFERENCIA_SALARIAL.documento}
-            </Selo>
-          </div>
-        </SecaoColapsavel>
+        {!simples && (
+          <SecaoColapsavel resumo="consulta" titulo="Referência salarial sindical (consulta)" icon={Landmark}>
+            <div className="flex gap-2 items-start rounded-xl p-3 text-xs mb-3" style={{ background: t.warningSoft, color: t.warningText }}>
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              <span>
+                Essa convenção vale para o Estado da Bahia, <b>exceto Salvador e municípios com sindicato patronal próprio</b> — o que
+                provavelmente inclui Feira de Santana (que tem o SINDBEFS). Use como referência de contexto, não como número automático —
+                nada aqui entra em nenhum cálculo sozinho.
+              </span>
+            </div>
+            <div className="space-y-1">
+              {REFERENCIA_SALARIAL.pisos.map((p) => (
+                <div
+                  key={p.funcao}
+                  className="flex items-center justify-between text-xs py-1"
+                  style={{ borderBottom: `1px solid ${t.border}` }}
+                >
+                  <span style={{ color: t.textMuted }}>{p.funcao}</span>
+                  <span className="font-num font-medium" style={{ color: t.text }}>
+                    {fmtBRL(p.valor)}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center justify-between text-xs py-2 mt-1" style={{ color: t.textMuted }}>
+              <span>{REFERENCIA_SALARIAL.beneficio.nome}</span>
+              <span className="font-num font-medium shrink-0 ml-2" style={{ color: t.text }}>
+                {fmtBRL(REFERENCIA_SALARIAL.beneficio.valor)}/mês
+              </span>
+            </div>
+            <div className="text-[11px] mt-1">
+              <Selo tipo="legal">
+                {REFERENCIA_SALARIAL.fonte} — {REFERENCIA_SALARIAL.documento}
+              </Selo>
+            </div>
+          </SecaoColapsavel>
+        )}
 
         <SecaoColapsavel
           resumo={n.regime === "indefinido" ? "não definido" : n.regime === "mei" ? "MEI" : `Simples · ${fmtPct(nd.impostoPct, 1)}`}
@@ -1211,35 +1220,37 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
           )}
         </SecaoColapsavel>
 
-        <SecaoColapsavel
-          resumo={N(n.capitalInvestido) > 0 ? `${fmtBRL(N(n.capitalInvestido))} investido` : "não definido"}
-          titulo="Para o ponto de equilíbrio econômico"
-          icon={TrendingUp}
-          faq="ponto-de-equilibrio"
-          ajuda="Opcional. Serve pra responder: o negócio rende mais do que se esse dinheiro estivesse aplicado no banco? Se rende menos, você está trabalhando sem o retorno que o risco do negócio exige."
-        >
-          <div className="grid grid-cols-2 gap-2">
-            <Campo label="Capital investido no negócio" hint="equipamentos, reforma, capital de giro">
-              <CampoMoeda value={n.capitalInvestido} onChange={(v) => setN({ ...n, capitalInvestido: v })} />
-            </Campo>
-            <Campo label="Taxa de retorno alternativa ao mês" hint="ex: CDI do seu banco">
-              <div className="flex items-center gap-1">
-                <input
-                  className={`${CAMPO} font-num`}
-                  style={{ background: t.surface, border: `1px solid ${t.border}`, color: t.text }}
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  value={n.taxaRetorno}
-                  onChange={(e) => setN({ ...n, taxaRetorno: e.target.value })}
-                />
-                <span className="text-sm" style={{ color: t.textMuted }}>
-                  %
-                </span>
-              </div>
-            </Campo>
-          </div>
-        </SecaoColapsavel>
+        {!simples && (
+          <SecaoColapsavel
+            resumo={N(n.capitalInvestido) > 0 ? `${fmtBRL(N(n.capitalInvestido))} investido` : "não definido"}
+            titulo="Para o ponto de equilíbrio econômico"
+            icon={TrendingUp}
+            faq="ponto-de-equilibrio"
+            ajuda="Opcional. Serve pra responder: o negócio rende mais do que se esse dinheiro estivesse aplicado no banco? Se rende menos, você está trabalhando sem o retorno que o risco do negócio exige."
+          >
+            <div className="grid grid-cols-2 gap-2">
+              <Campo label="Capital investido no negócio" hint="equipamentos, reforma, capital de giro">
+                <CampoMoeda value={n.capitalInvestido} onChange={(v) => setN({ ...n, capitalInvestido: v })} />
+              </Campo>
+              <Campo label="Taxa de retorno alternativa ao mês" hint="ex: CDI do seu banco">
+                <div className="flex items-center gap-1">
+                  <input
+                    className={`${CAMPO} font-num`}
+                    style={{ background: t.surface, border: `1px solid ${t.border}`, color: t.text }}
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={n.taxaRetorno}
+                    onChange={(e) => setN({ ...n, taxaRetorno: e.target.value })}
+                  />
+                  <span className="text-sm" style={{ color: t.textMuted }}>
+                    %
+                  </span>
+                </div>
+              </Campo>
+            </div>
+          </SecaoColapsavel>
+        )}
 
         <CopiaSeguranca />
 

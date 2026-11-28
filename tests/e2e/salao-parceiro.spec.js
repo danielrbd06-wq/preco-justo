@@ -40,18 +40,18 @@ test("cota-parte de parceiro baixa o preço e aparece no DRE", async ({ page }) 
   await page.waitForTimeout(1000);
 
   await page.getByRole("button", { name: "Calculadora" }).first().click();
-  await page.getByText("Corte Masculino").first().click();
+  await page.getByText("Progressiva").first().click();
   await expect(
     page
-      .getByText(/R\$\s20,22/)
+      .getByText(/R\$\s199,09/)
       .filter({ visible: true })
       .first(),
   ).toBeVisible();
   await page.getByLabel(/Esta comissão é a cota-parte/).check();
-  // (R$ 3,00 + 0,5 h × R$ 8,56) ÷ (1 − 30% − 3% × 70% − 6% × 70% − 25%) = R$ 18,81
+  // (R$ 46,00 + 3 h × R$ 8,56) ÷ (1 − 30% − 3% × 70% − 6% × 70% − 25%) = R$ 185,20
   await expect(
     page
-      .getByText(/R\$\s18,81/)
+      .getByText(/R\$\s185,20/)
       .filter({ visible: true })
       .first(),
   ).toBeVisible();

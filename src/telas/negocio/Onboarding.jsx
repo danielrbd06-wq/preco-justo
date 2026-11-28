@@ -1,8 +1,9 @@
 /* Aba Negócio: assistente do primeiro acesso (perfil do negócio). */
-import { Building2, CheckCircle2, Sparkles } from "lucide-react";
+import { Building2, CheckCircle2, Feather, Layers, Sparkles } from "lucide-react";
 import React, { useState } from "react";
 import { CAMPO, Campo } from "../../componentes/campos.jsx";
 import { MODELOS_OPERACAO, SEGMENTOS } from "../../dados/segmentos.js";
+import { MODOS, useModoApp } from "../../modoApp.js";
 import { useT } from "../../tema.js";
 
 function CardSelecao({ ativo, onClick, icon: Icon, titulo, descricao }) {
@@ -29,7 +30,9 @@ function CardSelecao({ ativo, onClick, icon: Icon, titulo, descricao }) {
   );
 }
 
-// Onboarding — 4 passos curtos + confirmação, antes de qualquer custo fixo. Tom
+const ICONES_MODO = { simples: Feather, completo: Layers };
+
+// Onboarding — 5 passos curtos (o 4º, do modo do app, entrou no Bloco 23), antes de qualquer custo fixo. Tom
 // conversacional na copy, mas é um wizard estruturado (ver Especificacao_Onboarding.md,
 // §0 — por que não é um chat de IA de verdade dentro do app).
 export function OnboardingPerfil({ onConcluir }) {
@@ -42,20 +45,26 @@ export function OnboardingPerfil({ onConcluir }) {
   const [modeloOperacao, setModeloOperacao] = useState(null);
   const [cidade, setCidade] = useState("");
   const [estado, setEstado] = useState("");
+  const [modoEscolhido, setModoEscolhido] = useState(null);
+  const { mudarModo } = useModoApp();
 
   const passos = [
     { id: 1, label: "Você" },
     { id: 2, label: "Segmento" },
     { id: 3, label: "Modelo" },
-    { id: 4, label: "Local" },
+    { id: 4, label: "Modo" },
+    { id: 5, label: "Local" },
   ];
   const podeAvancarPasso1 = nomeResponsavel.trim().length > 0 && nomeFantasia.trim().length > 0;
   const podeAvancarPasso2 = !!segmento;
   const podeAvancarPasso3 = !!modeloOperacao;
+  const podeAvancarPasso4 = !!modoEscolhido;
   const labelSegmento = SEGMENTOS.find((s) => s.id === segmento)?.label || "";
   const labelModelo = (MODELOS_OPERACAO.find((m) => m.id === modeloOperacao)?.label || "").toLowerCase();
+  const labelModo = (MODOS.find((m) => m.id === modoEscolhido)?.label || "").toLowerCase();
 
   const concluir = () => {
+    mudarModo(modoEscolhido);
     onConcluir({
       nomeResponsavel: nomeResponsavel.trim(),
       nomeFantasia: nomeFantasia.trim(),
@@ -76,7 +85,7 @@ export function OnboardingPerfil({ onConcluir }) {
         </p>
       </div>
       <p className="text-[11px] mb-4" style={{ color: t.textMuted }}>
-        4 perguntas curtas antes de levantar os custos fixos — assim o app já sugere os itens certos pro seu tipo de negócio.
+        5 perguntas curtas antes de levantar os custos fixos — assim o app já sugere os itens certos pro seu tipo de negócio.
       </p>
 
       <div className="flex items-center mb-5">
@@ -211,6 +220,50 @@ export function OnboardingPerfil({ onConcluir }) {
       )}
 
       {passo === 4 && (
+        <div className="space-y-2 fade-up">
+          <p className="text-xs font-medium" style={{ color: t.text }}>
+            Como você quer usar o app?
+          </p>
+          {MODOS.map((m) => (
+            <CardSelecao
+              key={m.id}
+              ativo={modoEscolhido === m.id}
+              onClick={() => setModoEscolhido(m.id)}
+              icon={ICONES_MODO[m.id]}
+              titulo={m.label}
+              descricao={m.descricao}
+            />
+          ))}
+          <p className="text-[11px]" style={{ color: t.textMuted }}>
+            As contas são as mesmas nos dois. Dá para trocar quando quiser, no botão do canto de cima, sem perder nada.
+          </p>
+          <div className="flex gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setPasso(3)}
+              className="btn-press rounded-xl px-4 py-2.5 text-sm font-semibold"
+              style={{ background: t.surfaceAlt, color: t.textMuted }}
+            >
+              Voltar
+            </button>
+            <button
+              type="button"
+              onClick={() => setPasso(5)}
+              disabled={!podeAvancarPasso4}
+              className="btn-press flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold"
+              style={{
+                background: podeAvancarPasso4 ? t.primaryText : t.surfaceAlt,
+                color: podeAvancarPasso4 ? t.onPrimary : t.textMuted,
+                opacity: podeAvancarPasso4 ? 1 : 0.6,
+              }}
+            >
+              Continuar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {passo === 5 && (
         <div className="space-y-3 fade-up">
           <div className="grid grid-cols-2 gap-2">
             <Campo label="Cidade (opcional)">
@@ -247,13 +300,14 @@ export function OnboardingPerfil({ onConcluir }) {
           <div className="rounded-xl p-3" style={{ background: t.successSoft }}>
             <p className="text-xs" style={{ color: t.text }}>
               Perfeito, {nomeResponsavel.split(" ")[0] || "tudo certo"}! Cadastrado como <strong>{labelSegmento}</strong>
-              {cidade ? ` em ${cidade}${estado ? `, ${estado}` : ""}` : ""} — {labelModelo}. Agora vamos levantar os custos fixos do mês.
+              {cidade ? ` em ${cidade}${estado ? `, ${estado}` : ""}` : ""} — {labelModelo}, no modo {labelModo}. Agora vamos levantar os
+              custos fixos do mês.
             </p>
           </div>
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => setPasso(3)}
+              onClick={() => setPasso(4)}
               className="btn-press rounded-xl px-4 py-2.5 text-sm font-semibold"
               style={{ background: t.surfaceAlt, color: t.textMuted }}
             >
