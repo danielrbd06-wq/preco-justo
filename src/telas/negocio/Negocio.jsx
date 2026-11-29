@@ -594,7 +594,7 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
     return (
       <div className="max-w-lg mx-auto">
         {toastNode}
-        <OnboardingPerfil onConcluir={concluirOnboarding} />
+        <OnboardingPerfil onConcluir={concluirOnboarding} onPularParaExemplo={onCarregarExemplo} />
         <CopiaSeguranca soRestaurar />
       </div>
     );
