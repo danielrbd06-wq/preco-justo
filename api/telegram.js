@@ -131,19 +131,30 @@ function lerJson(texto) {
   return JSON.parse(limpo.slice(ini, fim + 1));
 }
 
+/* Menos raciocínio = resposta mais rápida (Issue #76). A tarefa é extrair valores, */
+/* não resolver problema difícil. Gemini 3: "low" é aceito por todos os Flash e   */
+/* Flash-Lite ("minimal" não é aceito em alguns). Gemini 2.5 Flash: orçamento 0.   */
+function configRaciocinio(modelo) {
+  if (/^gemini-2\.5-flash/.test(modelo)) return { thinkingBudget: 0 };
+  if (/^gemini-(1\.|2\.)/.test(modelo)) return null;
+  return { thinkingLevel: "low" };
+}
+
 async function perguntarGemini(chave, modeloPreferido, partes, { pausaMs = 1200 } = {}) {
   const modelos = [...new Set([modeloPreferido, ...MODELOS_RESERVA].filter(Boolean))];
   let ultimoErro = null;
   const tentativas = [];
   let repetiu = false;
+  const semRaciocinio = new Set();
   for (let i = 0; i < modelos.length; i++) {
     const modelo = modelos[i];
+    const raciocinio = semRaciocinio.has(modelo) ? null : configRaciocinio(modelo);
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": chave },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: PROMPT }, ...partes] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0, ...(raciocinio ? { thinkingConfig: raciocinio } : {}) },
       }),
     });
     if (!r.ok) {
@@ -151,6 +162,12 @@ async function perguntarGemini(chave, modeloPreferido, partes, { pausaMs = 1200 
       const msg = semChave(erro?.error?.message);
       const status = erro?.error?.status || null;
       tentativas.push({ modelo, http: r.status, status, mensagem: msg });
+      // O modelo não aceitou a configuração de raciocínio: repete o mesmo modelo sem ela.
+      if (raciocinio && r.status === 400 && /think/i.test(msg || "")) {
+        semRaciocinio.add(modelo);
+        i -= 1;
+        continue;
+      }
       // Sobrecarga no primeiro modelo: espera um pouco e tenta o mesmo de novo, uma vez.
       if (PASSAGEIRO.has(r.status) && i === 0 && !repetiu) {
         repetiu = true;
@@ -195,13 +212,21 @@ function avisoErroIA(e) {
 
 /* ---------- mensagem recebida → partes para a IA ---------- */
 
+/* O Telegram manda a foto em vários tamanhos, do menor para o maior. A maior pode */
+/* passar de 2.500 px: até 1.600 px no lado maior já dá para ler uma nota, e o      */
+/* download e a leitura ficam mais rápidos (Issue #76).                              */
+function fotoParaLer(tamanhos, limite = 1600) {
+  const cabem = tamanhos.filter((f) => Math.max(Number(f.width) || 0, Number(f.height) || 0) <= limite);
+  return (cabem.length ? cabem : tamanhos).at(-1);
+}
+
 async function partesDaMensagem(token, msg) {
   if (msg.voice || msg.audio) {
     const a = msg.voice || msg.audio;
     return [{ text: "A mensagem é este áudio:" }, { inlineData: { mimeType: a.mime_type || "audio/ogg", data: await baixarArquivo(token, a.file_id) } }];
   }
   if (Array.isArray(msg.photo) && msg.photo.length) {
-    const foto = msg.photo[msg.photo.length - 1]; // a maior resolução vem por último
+    const foto = fotoParaLer(msg.photo);
     const legenda = msg.caption ? [{ text: `Legenda da foto: ${msg.caption}` }] : [];
     return [{ text: "A mensagem é esta foto:" }, ...legenda, { inlineData: { mimeType: "image/jpeg", data: await baixarArquivo(token, foto.file_id) } }];
   }
@@ -262,7 +287,18 @@ export async function atenderMensagem(msg, env) {
     return;
   }
 
-  await telegram(token, "sendChatAction", { chat_id: chatId, action: "typing" });
+  // O "digitando…" some em ~5 s: repete enquanto baixa o arquivo e a IA trabalha (Issue #76).
+  const digitando = () => telegram(token, "sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
+  await digitando();
+  const manterDigitando = setInterval(digitando, 4500);
+  try {
+    await processarMidia(token, msg, env, responder);
+  } finally {
+    clearInterval(manterDigitando);
+  }
+}
+
+async function processarMidia(token, msg, env, responder) {
   let partes;
   try {
     partes = await partesDaMensagem(token, msg);

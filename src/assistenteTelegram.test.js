@@ -116,14 +116,35 @@ describe("robô do Telegram (Bloco 24)", () => {
     expect(enviadas()[0].reply_markup).toBeDefined();
   });
 
-  it("foto: usa a maior resolução e manda como imagem", async () => {
+  it("foto: usa a maior com até 1.600 px e manda como imagem (Issue #76)", async () => {
     respostaIA = { compras: [{ nome: "Tinta 60g", quantidade: 2, valorUnitario: 28 }] };
-    await handler(post({ photo: [{ file_id: "pequena" }, { file_id: "grande" }], caption: "nota da distribuidora" }), resFalso());
-    expect(chamadas.find((c) => c.url.endsWith("/getFile")).corpo.file_id).toBe("grande");
+    const tamanhos = [320, 800, 1280, 2560].map((lado) => ({ file_id: `foto-${lado}`, width: lado, height: Math.round(lado * 0.75) }));
+    await handler(post({ photo: tamanhos, caption: "nota da distribuidora" }), resFalso());
+    expect(chamadas.find((c) => c.url.endsWith("/getFile")).corpo.file_id).toBe("foto-1280");
     const partes = geminis()[0].corpo.contents[0].parts;
     expect(partes.some((p) => p.text === "Legenda da foto: nota da distribuidora")).toBe(true);
     expect(partes.at(-1).inlineData.mimeType).toBe("image/jpeg");
     expect(enviadas()[0].text).toMatch(/Compras: Tinta 60g 2 x R\$\s28,00/);
+  });
+
+  it("pede pouco raciocínio: Gemini 3 com thinkingLevel low, Gemini 2.5 Flash com orçamento 0 (Issue #76)", async () => {
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(geminis()[0].corpo.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
+    chamadas = [];
+    vi.stubEnv("GEMINI_MODEL", "gemini-2.5-flash");
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(geminis()[0].url).toContain("models/gemini-2.5-flash:generateContent");
+    expect(geminis()[0].corpo.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+  });
+
+  it("modelo recusa a configuração de raciocínio: repete o mesmo modelo sem ela", async () => {
+    geminiStatus = [[400, "thinking_level is not supported by this model.", "INVALID_ARGUMENT"]];
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    const [primeira, segunda] = geminis();
+    expect(segunda.url).toBe(primeira.url);
+    expect(primeira.corpo.generationConfig.thinkingConfig).toBeDefined();
+    expect(segunda.corpo.generationConfig.thinkingConfig).toBeUndefined();
+    expect(enviadas()[0].reply_markup).toBeDefined();
   });
 
   it("modelo indisponível: tenta o próximo da lista", async () => {
