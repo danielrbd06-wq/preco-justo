@@ -1,5 +1,5 @@
 /* Aba Negócio: assistente do primeiro acesso (perfil do negócio). */
-import { Building2, CheckCircle2, Feather, Layers, Sparkles } from "lucide-react";
+import { ArrowRight, Building2, CheckCircle2, Feather, Layers, Sparkles, UserRound } from "lucide-react";
 import React, { useState } from "react";
 import { CAMPO, Campo } from "../../componentes/campos.jsx";
 import { MODELOS_OPERACAO, SEGMENTOS } from "../../dados/segmentos.js";
@@ -35,12 +35,13 @@ const ICONES_MODO = { simples: Feather, completo: Layers };
 // Onboarding — 5 passos curtos (o 4º, do modo do app, entrou no Bloco 23), antes de qualquer custo fixo. Tom
 // conversacional na copy, mas é um wizard estruturado (ver Especificacao_Onboarding.md,
 // §0 — por que não é um chat de IA de verdade dentro do app).
-export function OnboardingPerfil({ onConcluir }) {
+export function OnboardingPerfil({ onConcluir, onPularParaExemplo }) {
   const t = useT();
   const [passo, setPasso] = useState(1);
   const [nomeResponsavel, setNomeResponsavel] = useState("");
   const [nomeFantasia, setNomeFantasia] = useState("");
   const [cnpj, setCnpj] = useState("");
+  const [temCnpj, setTemCnpj] = useState(null); // null = ainda não respondeu (Issue #78)
   const [segmento, setSegmento] = useState(null);
   const [modeloOperacao, setModeloOperacao] = useState(null);
   const [cidade, setCidade] = useState("");
@@ -63,17 +64,24 @@ export function OnboardingPerfil({ onConcluir }) {
   const labelModelo = (MODELOS_OPERACAO.find((m) => m.id === modeloOperacao)?.label || "").toLowerCase();
   const labelModo = (MODOS.find((m) => m.id === modoEscolhido)?.label || "").toLowerCase();
 
-  const concluir = () => {
+  // "Pular esta parte" (Issue #78) conclui sem os campos opcionais do último passo.
+  const concluir = ({ pularOpcionais = false } = {}) => {
     mudarModo(modoEscolhido);
     onConcluir({
       nomeResponsavel: nomeResponsavel.trim(),
       nomeFantasia: nomeFantasia.trim(),
-      cnpj: cnpj.trim(),
+      cnpj: pularOpcionais || temCnpj !== true ? "" : cnpj.trim(),
       segmento,
       modeloOperacao,
-      cidade: cidade.trim(),
-      estado: estado.trim(),
+      cidade: pularOpcionais ? "" : cidade.trim(),
+      estado: pularOpcionais ? "" : estado.trim(),
     });
+  };
+
+  // Ver o exemplo sem preencher nada (Issue #78): modo simples e direto para a Calculadora.
+  const pularParaExemplo = () => {
+    mudarModo("simples");
+    onPularParaExemplo();
   };
 
   return (
@@ -84,9 +92,28 @@ export function OnboardingPerfil({ onConcluir }) {
           Vamos te conhecer rapidinho
         </p>
       </div>
-      <p className="text-[11px] mb-4" style={{ color: t.textMuted }}>
+      <p className="text-[11px] mb-3" style={{ color: t.textMuted }}>
         5 perguntas curtas antes de levantar os custos fixos — assim o app já sugere os itens certos pro seu tipo de negócio.
       </p>
+
+      {onPularParaExemplo && (
+        <div
+          className="rounded-xl p-3 mb-4 flex items-center justify-between gap-3 flex-wrap"
+          style={{ background: t.primarySoft, border: `1px dashed ${t.primaryText}55` }}
+        >
+          <p className="text-xs flex-1 min-w-0" style={{ color: t.text }}>
+            <strong>Só quer ver como funciona?</strong> Abra o exemplo de um salão pronto, sem preencher nada.
+          </p>
+          <button
+            type="button"
+            onClick={pularParaExemplo}
+            className="btn-press touch-target inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold w-full sm:w-auto"
+            style={{ background: t.primaryText, color: t.onPrimary }}
+          >
+            Ver o exemplo pronto <ArrowRight size={13} />
+          </button>
+        </div>
+      )}
 
       <div className="flex items-center mb-5">
         {passos.map((p, i) => (
@@ -285,18 +312,41 @@ export function OnboardingPerfil({ onConcluir }) {
               />
             </Campo>
           </div>
-          <Campo
-            label="CNPJ (opcional)"
-            ajuda="Só se você já tiver — não é obrigatório pra usar o app; MEI sem CNPJ formal pode deixar em branco."
-          >
-            <input
-              className={CAMPO}
-              style={{ background: t.surfaceAlt, border: `1px solid ${t.border}`, color: t.text }}
-              placeholder="00.000.000/0000-00"
-              value={cnpj}
-              onChange={(e) => setCnpj(e.target.value)}
-            />
-          </Campo>
+          <div className="space-y-2">
+            <p className="text-xs font-medium" style={{ color: t.text }}>
+              Você tem CNPJ? <span style={{ color: t.textMuted }}>(opcional)</span>
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <CardSelecao ativo={temCnpj === true} onClick={() => setTemCnpj(true)} icon={Building2} titulo="Tenho CNPJ" />
+              <CardSelecao
+                ativo={temCnpj === false}
+                onClick={() => {
+                  setTemCnpj(false);
+                  setCnpj("");
+                }}
+                icon={UserRound}
+                titulo="Não tenho CNPJ"
+              />
+            </div>
+            {temCnpj === true && (
+              <div className="fade-up">
+                <Campo label="CNPJ">
+                  <input
+                    className={CAMPO}
+                    style={{ background: t.surfaceAlt, border: `1px solid ${t.border}`, color: t.text }}
+                    placeholder="00.000.000/0000-00"
+                    value={cnpj}
+                    onChange={(e) => setCnpj(e.target.value)}
+                  />
+                </Campo>
+              </div>
+            )}
+            {temCnpj === false && (
+              <p className="text-[11px] fade-up" style={{ color: t.textMuted }}>
+                Tudo bem: o app funciona igual sem CNPJ. Dá para informar depois, se abrir um.
+              </p>
+            )}
+          </div>
           <div className="rounded-xl p-3" style={{ background: t.successSoft }}>
             <p className="text-xs" style={{ color: t.text }}>
               Perfeito, {nomeResponsavel.split(" ")[0] || "tudo certo"}! Cadastrado como <strong>{labelSegmento}</strong>
@@ -315,13 +365,21 @@ export function OnboardingPerfil({ onConcluir }) {
             </button>
             <button
               type="button"
-              onClick={concluir}
+              onClick={() => concluir()}
               className="btn-press flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold"
               style={{ background: t.success, color: t.onSuccess }}
             >
               <CheckCircle2 size={14} /> Confirmar e ir pros custos fixos
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => concluir({ pularOpcionais: true })}
+            className="btn-press w-full rounded-xl px-4 py-2 text-xs font-semibold"
+            style={{ background: "transparent", color: t.primaryText }}
+          >
+            Pular esta parte
+          </button>
         </div>
       )}
     </div>

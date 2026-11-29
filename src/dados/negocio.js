@@ -45,6 +45,18 @@ export const NEGOCIO_PADRAO = {
 /* Com a configuração abaixo: receita R$ 10.067,31, resultado R$ 326,06 e   */
 /* ponto de equilíbrio contábil R$ 9.222,62 (conferidos em tests/e2e).      */
 /* ======================================================================= */
+// Perfil usado quando a pessoa pula o cadastro e vai direto ao exemplo (Issue #78).
+// Sem ele, o exemplo ficava sem segmento e o cadastro reaparecia.
+export const PERFIL_EXEMPLO = {
+  nomeResponsavel: "Maria (exemplo)",
+  nomeFantasia: "Salão da Maria",
+  cnpj: "",
+  segmento: "salao",
+  modeloOperacao: "equipe",
+  cidade: "Feira de Santana",
+  estado: "BA",
+};
+
 export function gerarDadosExemplo() {
   const negocio = {
     ...NEGOCIO_PADRAO,

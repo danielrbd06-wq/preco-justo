@@ -25,7 +25,7 @@ import { LimiteDeErro, SkeletonCard, useToast } from "./componentes/base.jsx";
 import { FaqLinkContext } from "./componentes/campos.jsx";
 import { FolhaAssistente, PainelDocumentoLegal, PainelExplicacao, TelaAceite } from "./componentes/folhas.jsx";
 import { LogoMark, LogoWordmark } from "./componentes/marca.jsx";
-import { gerarDadosExemplo, NEGOCIO_PADRAO } from "./dados/negocio.js";
+import { gerarDadosExemplo, NEGOCIO_PADRAO, PERFIL_EXEMPLO } from "./dados/negocio.js";
 import { abaVisivel, CHAVE_MODO, lerModo, MODOS, ModoAppCtx, useModoApp } from "./modoApp.js";
 import { Calculadora } from "./telas/calculadora/Calculadora.jsx";
 import { Negocio } from "./telas/negocio/Negocio.jsx";
@@ -238,7 +238,8 @@ function App({ onSair, nomeEstabelecimento } = {}) {
   // inicial reaparecia como se nunca tivesse sido preenchido (Issue #4).
   const carregarExemplo = useCallback(() => {
     const { negocio: exemploBase, servicos: servicosExemplo } = gerarDadosExemplo();
-    const negocioExemplo = negocio?.perfil?.segmento ? { ...exemploBase, perfil: negocio.perfil } : exemploBase;
+    // Quem pulou o cadastro (Issue #78) ainda não tem perfil: usa o do exemplo.
+    const negocioExemplo = { ...exemploBase, perfil: negocio?.perfil?.segmento ? negocio.perfil : PERFIL_EXEMPLO };
     setNegocio(negocioExemplo);
     salvarComFallback("negocio:config", JSON.stringify(negocioExemplo));
     setServicos((prevServicos) => {
