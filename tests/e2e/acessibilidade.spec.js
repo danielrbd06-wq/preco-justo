@@ -10,9 +10,13 @@ import { aceitarTermos, primeiroAcesso } from "./ajuda.js";
 
 const irPara = (page, aba) => page.getByRole("button", { name: aba }).first().click();
 
-async function semViolacoes(page, tela) {
+// soDialogo: com uma folha aberta sobre uma tela cheia, o axe mede o contraste do
+// que está atrás do fundo escurecido; a verificação fica só na folha.
+async function semViolacoes(page, tela, { soDialogo = false } = {}) {
   await page.waitForTimeout(500); // animações de entrada terminam
-  const r = await new AxeBuilder({ page })
+  let axe = new AxeBuilder({ page });
+  if (soDialogo) axe = axe.include('[role="dialog"]');
+  const r = await axe
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .exclude("[data-logotipo]")
     .exclude(".leaflet-container")
@@ -66,6 +70,13 @@ for (const tema of ["light", "dark"]) {
       await irPara(page, "FAQ");
       await page.getByRole("button", { name: "Apagar todos os dados deste aparelho" }).click();
       await semViolacoes(page, "FAQ com confirmação de apagar");
+    });
+
+    test("pergunta do /?novo num aparelho com dados (Issue #80)", async ({ page }) => {
+      await primeiroAcesso(page);
+      await page.goto("/?novo");
+      await expect(page.getByRole("dialog", { name: "Começar do zero?" })).toBeVisible();
+      await semViolacoes(page, "pergunta do /?novo", { soDialogo: true });
     });
   });
 }

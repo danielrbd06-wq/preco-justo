@@ -1,13 +1,15 @@
 /* Folhas que abrem por cima da tela: explicação do FAQ, documentos legais
    e a tela de aceite dos termos (Bloco 12). */
-import { Bot, Calculator, CheckCircle2, Download, FileText, HelpCircle, Info, ShieldCheck, X } from "lucide-react";
+import { Bot, Calculator, CheckCircle2, Download, FileText, HelpCircle, Info, ShieldCheck, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { uid } from "../armazenamento.js";
+import { apagarTodosOsDados, uid } from "../armazenamento.js";
 import { previaLancamento } from "../assistente.js";
 import { fmtBRL } from "../calculos.js";
 import { encontrarPerguntaFaq } from "../dados/faq.js";
 import { TOKENS, useT } from "../tema.js";
 import { DATA_TERMOS, DOCUMENTOS_LEGAIS, RESUMO_ACEITE, VERSAO_TERMOS } from "../termos.js";
+import { Girando } from "./base.jsx";
+import { baixarCopiaSeguranca } from "./salvamento.jsx";
 
 export function BlocoResposta({ bloco }) {
   const t = useT();
@@ -540,6 +542,86 @@ export function FolhaAssistente({ dados, negocio, servicos, simples, onConfirmar
         <ShieldCheck size={13} className="shrink-0 mt-px" /> Os dados chegaram pelo link do assistente e ficam só neste aparelho. Dá para
         mudar tudo depois, nas telas do app.
       </p>
+    </PainelFolha>
+  );
+}
+
+/* ======================================================================= */
+/* Issue #80: /?novo num aparelho que já tem dados de um negócio. Antes,   */
+/* o app apagava tudo sem perguntar; agora a pessoa escolhe.               */
+/* ======================================================================= */
+export function FolhaSessaoNova({ onManter }) {
+  const t = useT();
+  const [baixando, setBaixando] = useState(false);
+  const [copiaBaixada, setCopiaBaixada] = useState(false);
+  const [apagando, setApagando] = useState(false);
+  const baixar = async () => {
+    setBaixando(true);
+    await baixarCopiaSeguranca();
+    setBaixando(false);
+    setCopiaBaixada(true);
+  };
+  const apagar = async () => {
+    setApagando(true);
+    await apagarTodosOsDados();
+    window.location.reload();
+  };
+  const ocupado = baixando || apagando;
+  return (
+    <PainelFolha
+      tituloId="sessao-nova-titulo"
+      dispensavel={false}
+      onFechar={onManter}
+      cabecalho={
+        <>
+          <p className="text-[11px] font-medium inline-flex items-center gap-1" style={{ color: t.primaryText }}>
+            <ShieldCheck size={12} /> Link de página nova
+          </p>
+          <p id="sessao-nova-titulo" className="text-base font-semibold mt-1" style={{ color: t.text }}>
+            Começar do zero?
+          </p>
+        </>
+      }
+      rodape={(fechar) => (
+        <div className="space-y-2">
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => fechar()}
+            className="btn-press w-full rounded-xl px-4 py-3 text-sm font-semibold"
+            style={{ background: t.primaryText, color: t.onPrimary }}
+          >
+            Manter meus dados
+          </button>
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={apagar}
+            className="btn-press w-full rounded-xl px-4 py-3 text-sm font-semibold inline-flex items-center justify-center gap-2"
+            style={{ background: t.surface, color: t.danger, border: `1px solid ${t.danger}` }}
+          >
+            {apagando ? <Girando /> : <Trash2 size={15} />}
+            {apagando ? "Apagando…" : "Apagar e começar do zero"}
+          </button>
+        </div>
+      )}
+    >
+      <p className="text-sm" style={{ color: t.text }}>
+        Este link abre o Preço Justo do zero, mas este aparelho já tem dados de um negócio: custos, serviços e fechamentos.
+      </p>
+      <p className="text-sm mt-3" style={{ color: t.textMuted }}>
+        Se apagar, eles somem deste aparelho e só voltam com uma cópia de segurança. Se este é o seu celular, toque em "Manter meus dados".
+      </p>
+      <button
+        type="button"
+        disabled={ocupado}
+        onClick={baixar}
+        className="btn-press touch-target inline-flex items-center gap-1.5 text-sm font-medium mt-4 underline underline-offset-2"
+        style={{ color: t.primaryText }}
+      >
+        {baixando ? <Girando /> : copiaBaixada ? <CheckCircle2 size={15} className="pop-in" /> : <Download size={15} />}
+        {copiaBaixada ? "Cópia baixada. Pode baixar de novo" : "Baixar uma cópia de segurança antes"}
+      </button>
     </PainelFolha>
   );
 }

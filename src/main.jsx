@@ -10,13 +10,14 @@ import "@fontsource/poppins/latin-500.css";
 import "@fontsource/poppins/latin-600.css";
 import "@fontsource/poppins/latin-700.css";
 
-// Página nova para testes (Issue #74): /?novo apaga os dados antes de abrir o app.
+// Página nova para testes (Issues #74 e #80): /?novo começa do zero; se o
+// aparelho já tem dados de um negócio, o app pergunta antes de apagar.
 prepararSessaoNova()
-  .catch(() => {})
-  .finally(() => {
+  .catch(() => "nenhuma")
+  .then((resultado) => {
     ReactDOM.createRoot(document.getElementById("root")).render(
       <React.StrictMode>
-        <App />
+        <App perguntarSessaoNova={resultado === "perguntar"} />
       </React.StrictMode>,
     );
   });
