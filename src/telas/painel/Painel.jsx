@@ -807,7 +807,8 @@ function MemorialCalculo({
           <tr>
             <td style={{ padding: "3px 0", color: c.mudo }}>Capacidade produtiva</td>
             <td style={{ padding: "3px 0", textAlign: "right", fontWeight: 600 }}>
-              {nd.numeroProfissionais} profissional(is) × {negocio.horasDia}h × {negocio.diasMes} dias = {nd.horasTotais}h/mês
+              {nd.numeroProfissionais} {nd.numeroProfissionais > 1 ? "profissionais" : "profissional"} × {negocio.horasDia}h ×{" "}
+              {negocio.diasMes} dias = {nd.horasTotais}h/mês
             </td>
           </tr>
           <tr>

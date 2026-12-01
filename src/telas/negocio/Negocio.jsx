@@ -1009,7 +1009,7 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
           </div>
           <p className="text-xs mt-2" style={{ color: t.textMuted }}>
             Capacidade total: <span className="font-num font-medium">{nd.horasTotais || 0} horas/mês</span> ({nd.numeroProfissionais}{" "}
-            profissional{nd.numeroProfissionais > 1 ? "is" : ""} × {n.horasDia || 0}h × {n.diasMes || 0} dias)
+            {nd.numeroProfissionais > 1 ? "profissionais" : "profissional"} × {n.horasDia || 0}h × {n.diasMes || 0} dias)
           </p>
           {(N(n.diasMes) > 31 || N(n.horasDia) > 24) && (
             <div className="flex gap-2 items-start rounded-xl p-3 mt-2 text-sm" style={{ background: t.warningSoft, color: t.warningText }}>

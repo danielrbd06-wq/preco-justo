@@ -24,7 +24,7 @@ export default defineConfig({
       manifest: {
         name: "Preço Justo — Precificação e Gestão",
         short_name: "Preço Justo",
-        description: "Precificação e gestão gerencial para salões de beleza e barbearias.",
+        description: "Preço e gestão para salões, barbearias, unhas, estética e outros negócios da beleza.",
         lang: "pt-BR",
         start_url: "./",
         scope: "./",

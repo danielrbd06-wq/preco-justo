@@ -309,7 +309,7 @@ export function BibliotecaServicos({ servicosCalc, onEditar, onExcluir, onAceita
         <input
           className={CAMPO}
           style={{ background: t.surface, border: `1px solid ${t.border}`, color: t.text, flex: 1 }}
-          placeholder="Buscar por nome ou categoria"
+          placeholder="Buscar serviço"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           aria-label="Buscar serviço"

@@ -103,6 +103,7 @@ describe("serviços externos", () => {
     "tile.openstreetmap.org", // imagens do mapa (Aviso, item 3)
     "www.openstreetmap.org", // só link de atribuição, aberto se a pessoa clicar
     "www.w3.org", // namespace de SVG, não é acessado
+    "precojustofinal.vercel.app", // o próprio site: endereço absoluto exigido pela prévia do link (Open Graph)
   ]);
   it("o código só acessa os serviços declarados no Aviso de Privacidade", async () => {
     const { readdirSync, readFileSync } = await import("node:fs");
