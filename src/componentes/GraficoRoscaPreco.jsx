@@ -33,7 +33,8 @@ export function GraficoRoscaPreco({ materiais, custoFixo, taxas, lucro, preco })
 
   return (
     <div className="flex items-center gap-3">
-      <div style={{ width: 108, height: 108, flexShrink: 0 }}>
+      {/* Issue #100: o desenho fica fora do leitor de tela; a legenda ao lado traz os mesmos números. */}
+      <div style={{ width: 108, height: 108, flexShrink: 0 }} aria-hidden="true">
         <Suspense fallback={<AnelCarregando />}>
           <RoscaPizza dados={dados} />
         </Suspense>

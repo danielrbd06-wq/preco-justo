@@ -204,7 +204,8 @@ export function CampoNumero({ value, onChange, placeholder, prefixo, max }) {
   );
 }
 
-export function CampoMoeda({ value, onChange }) {
+/* `rotulo`: nome acessível quando o campo não está dentro de um <Campo> com rótulo (Issue #100). */
+export function CampoMoeda({ value, onChange, rotulo }) {
   const t = useT();
   const campoStyle = { background: t.surface, border: `1px solid ${t.border}`, color: t.text };
   const [focado, setFocado] = useState(false);
@@ -217,6 +218,7 @@ export function CampoMoeda({ value, onChange }) {
       style={campoStyle}
       type="text"
       inputMode="decimal"
+      aria-label={rotulo}
       value={display}
       onFocus={() => setFocado(true)}
       onBlur={() => setFocado(false)}
