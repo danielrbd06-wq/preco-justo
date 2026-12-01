@@ -43,7 +43,12 @@ test("link do assistente: confere, lança e preenche Negócio, Calculadora e Est
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).include('[role="dialog"]').analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 
-  await folha.getByRole("button", { name: "Lançar no app" }).click();
+  // Issue #82: no primeiro lançamento, o aviso de privacidade precisa ser marcado.
+  const lancar = folha.getByRole("button", { name: "Lançar no app" });
+  await expect(folha.getByText("Antes do primeiro lançamento")).toBeVisible();
+  await expect(lancar).toBeDisabled();
+  await folha.getByLabel("Entendi como o assistente usa o que eu mando.").check();
+  await lancar.click();
   await expect(page.getByText("Pronto! Lançado no app.")).toBeVisible();
   await expect(folha).toBeHidden();
 
@@ -79,4 +84,30 @@ test("primeira vez no app: aceita os termos e depois confere o lançamento", asy
   const folha = page.getByRole("dialog", { name: "Confira antes de lançar no app" });
   await expect(folha).toBeVisible();
   await expect(folha.getByText('entra em "Contador"')).toBeVisible();
+});
+
+test("aviso do assistente (Issue #82): abre o Aviso de Privacidade e não volta no segundo lançamento", async ({ page }) => {
+  await primeiroAcesso(page);
+  await page.waitForTimeout(800);
+  await page.goto(enderecoDoLink({ contasFixas: [{ nome: "Contador", valor: 180 }] }));
+  const folha = page.getByRole("dialog", { name: "Confira antes de lançar no app" });
+  await expect(folha).toBeVisible();
+
+  // Lê o item 4 do Aviso; o Esc fecha só o Aviso, e a folha do assistente continua.
+  await folha.getByRole("button", { name: "Ler o Aviso de Privacidade (item 4)" }).click();
+  const aviso = page.getByRole("dialog", { name: "Aviso de Privacidade" });
+  await expect(aviso.getByText("4. Assistente do Telegram (opcional, em teste)")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(aviso).toBeHidden();
+  await expect(folha).toBeVisible();
+
+  await folha.getByLabel("Entendi como o assistente usa o que eu mando.").check();
+  await folha.getByRole("button", { name: "Lançar no app" }).click();
+  await expect(folha).toBeHidden();
+
+  // Segundo link: sem o aviso, e o botão já vem liberado.
+  await page.goto(enderecoDoLink({ contasFixas: [{ nome: "Luz", valor: 150 }] }));
+  await expect(folha).toBeVisible();
+  await expect(folha.getByText("Antes do primeiro lançamento")).toHaveCount(0);
+  await expect(folha.getByRole("button", { name: "Lançar no app" })).toBeEnabled();
 });

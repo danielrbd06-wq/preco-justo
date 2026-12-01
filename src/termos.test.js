@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  AVISO_ASSISTENTE,
   CHAVE_ACEITE,
+  CHAVE_AVISO_ASSISTENTE,
   CONTATO_PRIVACIDADE,
   chavesDoApp,
   DOCUMENTOS_LEGAIS,
@@ -65,6 +67,32 @@ describe("textos legais", () => {
       const texto = doc.secoes.flatMap((s) => [...s.paragrafos, ...(s.depois || [])]).join(" ");
       expect(texto).toContain(CONTATO_PRIVACIDADE);
     }
+  });
+});
+
+describe("assistente do Telegram nos textos legais (Issue #82)", () => {
+  const texto = (doc) =>
+    DOCUMENTOS_LEGAIS[doc].secoes.flatMap((s) => [s.titulo, ...s.paragrafos, ...(s.itens || []), ...(s.depois || [])]).join(" ");
+  it("o Aviso de Privacidade tem uma seção do assistente com Telegram, Vercel e Google", () => {
+    const secao = DOCUMENTOS_LEGAIS.privacidade.secoes.find((s) => s.titulo.includes("Assistente do Telegram"));
+    expect(secao).toBeTruthy();
+    const conteudo = [...secao.paragrafos, ...secao.itens, ...secao.depois].join(" ");
+    for (const servico of ["Telegram", "Vercel", "Google", "faixa gratuita", "dados de exemplo", "transferência internacional"]) {
+      expect(conteudo).toContain(servico);
+    }
+  });
+  it("os Termos e o resumo do aceite citam o assistente", () => {
+    expect(texto("termos")).toContain("assistente opcional no Telegram");
+    expect(RESUMO_ACEITE[0]).toContain("assistente do Telegram");
+  });
+  it("as seções do Aviso seguem numeradas de 1 a 9", () => {
+    const numeros = DOCUMENTOS_LEGAIS.privacidade.secoes.map((s) => Number.parseInt(s.titulo, 10));
+    expect(numeros).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+  it("o aviso do primeiro lançamento fica fora do espaço de dados e fala dos três serviços", () => {
+    expect(CHAVE_AVISO_ASSISTENTE.startsWith("preco-justo:cache-local:")).toBe(false);
+    expect(chavesDoApp([CHAVE_AVISO_ASSISTENTE])).toEqual([CHAVE_AVISO_ASSISTENTE]);
+    for (const servico of ["Telegram", "Vercel", "Google"]) expect(AVISO_ASSISTENTE).toContain(servico);
   });
 });
 
