@@ -13,6 +13,9 @@ export const fmtPct = (v, casas = 1) =>
 
 export const N = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
+// Horas com até uma casa decimal, no padrão brasileiro ("353,6 h").
+export const fmtHoras = (v) => `${(Number.isFinite(v) ? v : 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
+
 // Lê um valor digitado no padrão brasileiro e devolve no formato que N() entende
 // ("2500.5"). Antes, "2.500" virava R$ 2,50 e "2.500,00" virava R$ 0,00 sem aviso.
 // Regras: com vírgula, ela é o decimal e os pontos são milhar ("2.500,50" → 2500.5);
@@ -172,6 +175,10 @@ export function taxaEfetiva(servico, nd) {
   return N(servico?.taxaCartaoPct);
 }
 
+/* Issue #81: teto do "tempo em que não dá para atender". Acima disso a capacidade  */
+/* prática quase some e o custo por hora explode; 90% já é um caso extremo.          */
+export const TEMPO_NAO_PRODUTIVO_MAX_PCT = 90;
+
 export function computeNegocioDerivado(n) {
   const custosFixosSoma = n.custosFixos.reduce((s, i) => s + N(i.valor), 0);
   const proLabore = N(n.proLabore);
@@ -186,7 +193,12 @@ export function computeNegocioDerivado(n) {
     .filter((p) => p.ativo !== false && vinculoDe(p) === "aluguel")
     .reduce((s, p) => s + N(p.aluguelMes), 0);
   const custoFixoLiquido = Math.max(0, custoFixoTotal - receitaAluguelCadeiras);
-  const custoFixoPorHora = horasTotais > 0 ? custoFixoLiquido / horasTotais : 0;
+  // Issue #81: capacidade prática = total menos o tempo em que não dá para atender
+  // (intervalos, limpeza, atrasos, faltas), informado pela dona em %. É a base do
+  // custo fixo por hora, ou seja, do preço. Vazio vale 0%: a prática é a total.
+  const tempoNaoProdutivoPct = Math.min(TEMPO_NAO_PRODUTIVO_MAX_PCT, Math.max(0, N(n.tempoNaoProdutivoPct)));
+  const horasPraticas = horasTotais * (1 - tempoNaoProdutivoPct / 100);
+  const custoFixoPorHora = horasPraticas > 0 ? custoFixoLiquido / horasPraticas : 0;
   // Bloco 11: salão MEI não pode ser salão-parceiro.
   const parceriaPermitida = n.regime !== "mei";
   const comissaoEquipe = calcularComissaoEquipe(n.profissionais, { parceriaPermitida });
@@ -221,6 +233,8 @@ export function computeNegocioDerivado(n) {
     parceriaPermitida,
     temParceriaValida,
     horasTotais,
+    tempoNaoProdutivoPct,
+    horasPraticas,
     custoFixoPorHora,
     impostoPct,
     fatorR,
@@ -619,6 +633,54 @@ export function textoParteContasFixas(parte, atendimentosMes) {
 export function margemPorHora(margemContribuicaoUnitaria, horasPorAtendimento) {
   const horas = N(horasPorAtendimento);
   return horas > 0 ? N(margemContribuicaoUnitaria) / horas : null;
+}
+
+/* Issue #81: as três bases de capacidade, cada uma com um papel.                    */
+/*  - total (profissionais × dias × horas): o tamanho do negócio e de toda a ociosidade; */
+/*  - prática (total − tempo em que não dá para atender): a base do preço;             */
+/*  - agenda (atendimentos planejados × horas de cada serviço): o que se espera vender. */
+/* As horas paradas são as horas práticas sem atendimento planejado. O custo delas    */
+/* (horas paradas × custo fixo por hora) é a parte das contas fixas que nenhum preço  */
+/* cobre com a agenda de hoje. Por isso a soma do lucro dos serviços menos esse custo */
+/* dá o resultado da DRE. null sem capacidade cadastrada.                             */
+export function calcularHorasParadas(servicosValidos, nd) {
+  const horasTotais = N(nd?.horasTotais);
+  if (horasTotais <= 0) return null;
+  const horasPraticas = N(nd.horasPraticas);
+  const custoFixoPorHora = N(nd.custoFixoPorHora);
+  const horasAgenda = servicosValidos.reduce((s, x) => s + N(x.horasPorAtendimento) * N(x.atendimentosMes), 0);
+  const horasParadas = Math.max(0, horasPraticas - horasAgenda);
+  // Lucro dos serviços com o custo fixo só das horas da agenda: é a soma do "lucro
+  // projetado" dos cartões (margem de contribuição − custo fixo rateado) × atendimentos.
+  const lucroServicosAntesHorasParadas = servicosValidos.reduce(
+    (s, x) => s + (N(x.calc.margemContribuicaoUnitaria) - N(x.calc.custoFixoRateado)) * N(x.atendimentosMes),
+    0,
+  );
+  return {
+    horasTotais,
+    horasPraticas,
+    horasNaoProdutivas: horasTotais - horasPraticas,
+    horasAgenda,
+    horasParadas,
+    ocupacaoTotalPct: (horasAgenda / horasTotais) * 100,
+    ocupacaoPraticaPct: horasPraticas > 0 ? (horasAgenda / horasPraticas) * 100 : null,
+    custoHorasParadas: horasParadas * custoFixoPorHora,
+    lucroServicosAntesHorasParadas,
+    acimaDaCapacidadePratica: horasAgenda > horasPraticas,
+    // Custo fixo por hora se as contas fixas fossem pagas só pelas horas da agenda.
+    custoFixoPorHoraAgenda: horasAgenda > 0 ? N(nd.custoFixoLiquido) / horasAgenda : null,
+  };
+}
+
+/* Issue #81: preço que pagaria todas as contas fixas só com a agenda de hoje, sem    */
+/* horas paradas. É um alerta, nunca o preço sugerido: cobrar isso tende a afastar    */
+/* clientes, esvaziar mais a agenda e pedir um preço ainda maior. null quando a agenda */
+/* já ocupa toda a capacidade prática (não há horas paradas) ou está vazia.           */
+export function precoComAgendaDeHoje(servico, nd, horasAgenda) {
+  const horas = N(horasAgenda);
+  if (!nd || horas <= 0 || horas >= N(nd.horasPraticas)) return null;
+  const r = calcularServico(servico, { ...nd, custoFixoPorHora: N(nd.custoFixoLiquido) / horas });
+  return r.status === "ok" ? r.preco : null;
 }
 
 /* Indicadores gerenciais do Painel: ponto de equilíbrio pelo mix (MCP), os três     */

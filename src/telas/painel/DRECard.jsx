@@ -1,5 +1,5 @@
 /* Painel: demonstração do resultado (DRE), usada no Painel e no fechamento do mês. */
-import { fmtBRL, N } from "../../calculos.js";
+import { fmtBRL, fmtHoras, N } from "../../calculos.js";
 import { Selo } from "../../componentes/base.jsx";
 import { Ajuda } from "../../componentes/campos.jsx";
 import { useT } from "../../tema.js";
@@ -8,7 +8,9 @@ import { useT } from "../../tema.js";
 /* hoje), "real" (Fechamento — números registrados daquele mês, que não    */
 /* mudam se a configuração mudar depois) ou "exemplo" (mês ilustrativo do  */
 /* botão "carregar exemplo" — nunca pode aparecer como dado real).         */
-export function DRECard({ dre, origem = "projecao", mesLabel }) {
+/* `horasParadas` (Issue #81, só na projeção): resultado de calcularHorasParadas;  */
+/* abre a linha "dos quais, horas paradas" logo abaixo dos custos fixos.            */
+export function DRECard({ dre, origem = "projecao", mesLabel, horasParadas = null }) {
   const t = useT();
   // Bloco 11: com parceiros, começa no valor cobrado e desconta a cota-parte.
   const comParceiros = N(dre.cotaParteParceiros) > 0;
@@ -25,6 +27,15 @@ export function DRECard({ dre, origem = "projecao", mesLabel }) {
     { label: "(–) Custos variáveis totais", valor: -dre.custosVariaveisTotais },
     { label: "= Margem de contribuição", valor: dre.margemContribuicaoTotal, sub: true },
     { label: "(–) Custos fixos (incl. pró-labore)", valor: -dre.custosFixos },
+    ...(horasParadas && horasParadas.custoHorasParadas > 0.005
+      ? [
+          {
+            label: `dos quais, custo das horas paradas (${fmtHoras(horasParadas.horasParadas)})`,
+            valor: -horasParadas.custoHorasParadas,
+            detalhe: true,
+          },
+        ]
+      : []),
     ...(N(dre.aluguelRecebido) > 0 ? [{ label: "(+) Aluguel de cadeiras recebido", valor: dre.aluguelRecebido }] : []),
     { label: "= Resultado operacional", valor: dre.resultadoOperacional, forte: true },
   ];
@@ -57,18 +68,18 @@ export function DRECard({ dre, origem = "projecao", mesLabel }) {
         {linhas.map((l) => (
           <div
             key={l.label}
-            className="flex items-center justify-between py-1"
+            className={`flex items-center justify-between ${l.detalhe ? "pb-1 pl-4" : "py-1"}`}
             style={{ borderTop: l.sub || l.forte ? `1px solid ${t.border}` : "none" }}
           >
             <span
-              className={`text-sm min-w-0 ${l.forte ? "font-semibold" : ""}`}
+              className={`${l.detalhe ? "text-xs" : "text-sm"} min-w-0 ${l.forte ? "font-semibold" : ""}`}
               style={{ color: l.sub || l.forte ? t.text : t.textMuted }}
             >
               {l.label}
             </span>
             <span
-              className={`font-num text-sm shrink-0 whitespace-nowrap pl-3 ${l.forte ? "font-bold" : "font-medium"}`}
-              style={{ color: l.valor < 0 && !l.forte && !l.sub ? t.danger : t.text }}
+              className={`font-num ${l.detalhe ? "text-xs" : "text-sm"} shrink-0 whitespace-nowrap pl-3 ${l.forte ? "font-bold" : "font-medium"}`}
+              style={{ color: l.detalhe ? t.textMuted : l.valor < 0 && !l.forte && !l.sub ? t.danger : t.text }}
             >
               {fmtBRL(l.valor)}
             </span>

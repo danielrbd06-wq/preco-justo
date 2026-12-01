@@ -1,8 +1,9 @@
 /* Calculadora: resultado do preço, preço a partir da margem e simulador. */
-import { AlertTriangle, Info, Sparkles } from "lucide-react";
+import { AlertTriangle, CalendarClock, Info, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
-import { calcularReverso, fmtBRL, fmtPct, N, parteContasFixasCoberta, pontoEquilibrioSemanal } from "../../calculos.js";
+import { calcularReverso, fmtBRL, fmtHoras, fmtPct, N, parteContasFixasCoberta, pontoEquilibrioSemanal } from "../../calculos.js";
 import { CaixaSemaforo } from "../../componentes/base.jsx";
+import { Ajuda } from "../../componentes/campos.jsx";
 import { GraficoRoscaPreco } from "../../componentes/GraficoRoscaPreco.jsx";
 import { GRADIENTE, useT } from "../../tema.js";
 
@@ -369,9 +370,13 @@ export function ResultadoCard({ resultado, diasMesNegocio, atendimentosMes, cust
         </div>
         <div>
           <p className="text-[11px]" style={{ color: "rgba(255,255,255,.75)" }}>
-            Lucro projetado/mês
+            Lucro do serviço/mês
           </p>
           <p className="font-num text-sm mt-0.5 font-medium">{fmtBRL(resultado.lucroProjetadoMes)}</p>
+          {/* Issue #81: o lucro de cada serviço não desconta as horas paradas; a DRE desconta. */}
+          <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,.75)" }}>
+            antes das horas paradas
+          </p>
         </div>
         <div className="col-span-2 pt-3" style={{ borderTop: "1px solid rgba(255,255,255,.2)" }}>
           <p className="text-[11px]" style={{ color: "rgba(255,255,255,.75)" }}>
@@ -385,6 +390,39 @@ export function ResultadoCard({ resultado, diasMesNegocio, atendimentosMes, cust
               contas fixas.
             </p>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* Issue #81: preço que pagaria todas as contas fixas só com a agenda de hoje. Fica   */
+/* fora do cartão do preço, em amarelo, para não ser lido como preço sugerido.        */
+export function AlertaAgendaCard({ precoAgenda, preco, horasAgenda, horasPraticas, pratica }) {
+  const t = useT();
+  const ocupacao = horasPraticas > 0 ? (horasAgenda / horasPraticas) * 100 : 0;
+  return (
+    <div className="pop-in rounded-2xl p-4" style={{ background: t.warningSoft, color: t.warningText }} role="note">
+      <div className="flex gap-2 items-start">
+        <CalendarClock size={16} className="mt-0.5 shrink-0" />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">
+            Com a agenda de hoje
+            <Ajuda
+              faq="horas-paradas"
+              texto="Horas paradas são as horas em que daria para atender, mas não há atendimento planejado. As contas fixas dessas horas não entram no preço de nenhum serviço."
+            />
+          </p>
+          <p className="text-sm mt-1">
+            Os serviços salvos e este ocupam <span className="font-num font-medium">{fmtHoras(horasAgenda)}</span> de{" "}
+            <span className="font-num font-medium">{fmtHoras(horasPraticas)}</span>
+            {pratica ? " práticas" : ""} ({fmtPct(ocupacao, 0)}). Para pagar todas as contas fixas só com essa agenda, este serviço teria de
+            custar <span className="font-num font-semibold">{fmtBRL(precoAgenda)}</span>, e não {fmtBRL(preco)}.
+          </p>
+          <p className="text-xs mt-1.5">
+            É um alerta, não o preço sugerido: subir tanto tende a afastar clientes e esvaziar a agenda. O caminho é ocupar as horas
+            paradas.
+          </p>
         </div>
       </div>
     </div>

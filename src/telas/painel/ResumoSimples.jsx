@@ -2,12 +2,12 @@
    quanto sai e quanto sobra — e o faturamento mínimo para não ter prejuízo.
    Usa o mesmo DRE e o mesmo ponto de equilíbrio contábil do modo completo:
    entra − sai = resultado operacional do DRE, sem nenhuma conta nova. */
-import { fmtBRL, N, pontoEquilibrioSemanal } from "../../calculos.js";
+import { fmtBRL, fmtHoras, fmtPct, N, pontoEquilibrioSemanal } from "../../calculos.js";
 import { Selo } from "../../componentes/base.jsx";
 import { Ajuda } from "../../componentes/campos.jsx";
 import { useT } from "../../tema.js";
 
-export function ResumoSimples({ dre, pontoEquilibrioMes, atendimentosEquilibrio, proLabore }) {
+export function ResumoSimples({ dre, pontoEquilibrioMes, atendimentosEquilibrio, proLabore, horasParadas = null }) {
   const t = useT();
   const comParceiros = N(dre.cotaParteParceiros) > 0;
   const entra = N(dre.receitaBruta) + N(dre.aluguelRecebido);
@@ -78,6 +78,20 @@ export function ResumoSimples({ dre, pontoEquilibrioMes, atendimentosEquilibrio,
           </p>
         </div>
       </div>
+
+      {/* Issue #81: no modo simples, as horas paradas numa frase, sem a DRE. */}
+      {horasParadas?.custoHorasParadas > 0.005 && (
+        <p className="text-xs mt-3" style={{ color: t.text }}>
+          Sua agenda usa {fmtPct(horasParadas.ocupacaoTotalPct, 0)} das horas do mês. As{" "}
+          <span className="font-num">{fmtHoras(horasParadas.horasParadas)}</span> paradas custam{" "}
+          <strong className="font-num">{fmtBRL(horasParadas.custoHorasParadas)}</strong> em contas fixas, e por isso sobra menos do que a
+          margem de cada serviço promete.
+          <Ajuda
+            faq="horas-paradas"
+            texto="Horas paradas são as horas em que daria para atender, mas não há atendimento planejado. Para sobrar mais, o caminho é ocupar essas horas."
+          />
+        </p>
+      )}
 
       <div className="mt-4 pt-3" style={{ borderTop: `1px solid ${t.border}` }}>
         <p className="text-sm font-semibold" style={{ color: t.text }}>

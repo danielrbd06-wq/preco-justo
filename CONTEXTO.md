@@ -106,6 +106,7 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 | 29 | Assistente do Telegram nos textos legais (v0.3): Termos item 4, novo item 4 do Aviso (Telegram, Vercel e Google, faixa gratuita), aviso de privacidade obrigatório no primeiro lançamento vindo do robô (Issue #82) | ✅ Implementado (`docs/issue-82-issue-e-pr.md`) |
 | 30 | Cartões de serviço: "Paga X% das contas fixas do mês" (`parteContasFixasCoberta`) no lugar do equilíbrio por serviço, que vira "se fosse o único serviço" no detalhe; "Margem/hora" (`margemPorHora`) no lugar de "R$/hora"; equilíbrio do mix em atendimentos no Painel simples (Issues #84 e #89) | ✅ Implementado (`docs/issue-84-89-issue-e-pr.md`) |
 | 31 | Exemplo com a equipe (Ana e Bia, 30%, 115 atendimentos), título, descrição e prévia do link (Open Graph, `public/og-preco-justo.jpg`), plural de "profissionais", busca "Buscar serviço", depreciação genérica para quem começa do zero e FAQ em 12 px (Issues #86, #92 e #94) | ✅ Implementado (`docs/issue-86-92-94-issue-e-pr.md`) |
+| 32 | Três bases de capacidade: total (tamanho do negócio), prática (total menos o "tempo em que não dá para atender", campo novo `tempoNaoProdutivoPct`, vazio = 0%) como base do custo fixo por hora, e agenda planejada; "custo das horas paradas" (`calcularHorasParadas`) na DRE, no cartão "Agenda e horas paradas" e no modo simples; preço da agenda de hoje (`precoComAgendaDeHoje`) só como alerta na Calculadora (Issue #81) | ✅ Implementado (`docs/issue-81-issue-e-pr.md`) |
 
 ### Esteira de qualidade (Bloco 8) — vale para toda mudança
 - **Toda conta nova ou alterada vai para `src/calculos.js`, com teste em `src/calculos.test.js`.** Os valores esperados devem ser conferidos à mão e explicados no teste. Caminhos de dado faltando ou zerado também ganham teste (bloco "casos-limite"). Piso de cobertura de `calculos.js`, `copiaSeguranca.js` e `termos.js` (Bloco 15): **95% das linhas, 90% das funções e 85% dos ramos**; abaixo disso, a verificação falha.
@@ -179,6 +180,13 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 - **Aluguel de cadeiras recebido** (`nd.receitaAluguelCadeiras`): é **receita**, em linha própria no DRE ("(+) Aluguel de cadeiras recebido"), nunca custo negativo. Para o preço e os pontos de equilíbrio, use o custo fixo líquido (`nd.custoFixoLiquido`, `dre.custosFixosLiquidos`). Fechamentos guardam `aluguelRecebidoSnapshot`; os antigos não têm o campo (vale 0).
 - Quem aluga cadeira não entra na comissão média nem no "número de profissionais" da capacidade produtiva.
 - Modelo de operação `locatario` (quem aluga cadeira em outro salão): aluguel fixo vai para "Aluguel do espaço" (custo fixo); aluguel em % por serviço vai no campo de comissão, rotulado "% que fica com o salão".
+
+### Capacidade e horas paradas (Issue #81)
+- **Três bases, cada uma com um papel.** Total (`nd.horasTotais` = profissionais × dias × horas): o tamanho do negócio. Prática (`nd.horasPraticas` = total × (1 − `nd.tempoNaoProdutivoPct` ÷ 100)): **a base de `nd.custoFixoPorHora`, ou seja, do preço**. Agenda (soma de horas × atendimentos dos serviços): o que se espera vender.
+- `tempoNaoProdutivoPct` é digitado pela dona (intervalos, limpeza, atrasos, faltas). **Não há valor de mercado**: vazio vale 0%, inclusive no exemplo, e os preços só mudam quando ela preenche. Teto de 90% (`TEMPO_NAO_PRODUTIVO_MAX_PCT`).
+- **Nunca use a agenda como base do preço.** Preço sobre a agenda quase dobra (escova R$ 50,16 → R$ 88,19), esvazia a agenda e sobe de novo. Ele aparece só como alerta (`precoComAgendaDeHoje`, `AlertaAgendaCard`).
+- Custo das horas paradas = (horas práticas − horas da agenda) × custo fixo por hora (`calcularHorasParadas`). Soma do lucro dos serviços − esse custo = resultado da DRE. Na DRE ele é detalhe dos custos fixos ("dos quais…"), sem mudar o formato da DRE de contribuição.
+- A trava de jornada da Calculadora confere a capacidade prática, não a total.
 
 ### Formas de pagamento e taxa média de recebimento (Bloco 5)
 - `n.recebimento` guarda, por forma (`FORMAS_PAGAMENTO`: `dinheiro`, `pix`, `debito`, `credito`, `parcelado`), `participacaoPct` (parte das vendas) e `taxaPct`. Dinheiro não tem taxa. **Nenhuma taxa vem preenchida**: cada maquininha e banco cobra diferente; o número vem do extrato do usuário.

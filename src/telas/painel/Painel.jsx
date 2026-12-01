@@ -20,11 +20,13 @@ import { createPortal } from "react-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { excluirComFallback, lerComFallback, listarComFallback, salvarComFallback } from "../../armazenamento.js";
 import {
+  calcularHorasParadas,
   calcularIndicadoresGerenciais,
   calcularParaExibicao,
   comissaoEfetiva,
   equivalenteEmValorCobrado,
   fmtBRL,
+  fmtHoras,
   fmtPct,
   linhasPlanilhaObservatorio,
   montarDRE,
@@ -42,6 +44,7 @@ import { useT } from "../../tema.js";
 import { DRECard } from "./DRECard.jsx";
 import { EvolucaoComparativos } from "./Evolucao.jsx";
 import { FechamentoMensal } from "./FechamentoMensal.jsx";
+import { HorasParadasCard } from "./HorasParadasCard.jsx";
 import { MESES } from "./meses.js";
 import { ProjecaoCaixa } from "./ProjecaoCaixa.jsx";
 import { ResumoSimples } from "./ResumoSimples.jsx";
@@ -178,6 +181,8 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
 
   const servicosValidos = servicosCalc.filter((s) => s.calc.status === "ok");
   const dre = montarDRE(servicosCalc, nd);
+  // Issue #81: horas da agenda × capacidade e o custo das horas paradas.
+  const horasParadas = calcularHorasParadas(servicosValidos, nd);
   const margemMedia =
     servicosValidos.length > 0
       ? servicosValidos.reduce((s, x) => s + (x.modo === "ja-tenho" ? N(x.calc.margemLiquidaPct) : N(x.margemPct)), 0) /
@@ -217,6 +222,9 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
       ["(-) Custos variáveis totais", -dre.custosVariaveisTotais],
       ["= Margem de contribuição", dre.margemContribuicaoTotal],
       ["(-) Custos fixos (incl. pró-labore)", -dre.custosFixos],
+      ...(horasParadas?.custoHorasParadas > 0.005
+        ? [[`    dos quais, custo das horas paradas (${fmtHoras(horasParadas.horasParadas)})`, -horasParadas.custoHorasParadas]]
+        : []),
       ...(dre.aluguelRecebido > 0 ? [["(+) Aluguel de cadeiras recebido", dre.aluguelRecebido]] : []),
       ["= Resultado operacional", dre.resultadoOperacional],
     ]);
@@ -240,7 +248,17 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
       ["Aluguel de cadeiras recebido (R$/mês)", nd.receitaAluguelCadeiras],
       ["Custo fixo a cobrir pelos serviços (R$/mês)", nd.custoFixoLiquido],
       ["Custo fixo por hora (R$)", nd.custoFixoPorHora],
-      ["Capacidade produtiva (horas/mês)", nd.horasTotais],
+      ["Capacidade produtiva total (horas/mês)", nd.horasTotais],
+      ["Tempo em que não dá para atender (%)", nd.tempoNaoProdutivoPct],
+      ["Capacidade prática, base do custo fixo por hora (horas/mês)", nd.horasPraticas],
+      ...(horasParadas
+        ? [
+            ["Horas da agenda planejada (horas/mês)", horasParadas.horasAgenda],
+            ["Ocupação da capacidade total (%)", horasParadas.ocupacaoTotalPct],
+            ["Horas paradas (horas/mês)", horasParadas.horasParadas],
+            ["Custo das horas paradas (R$/mês)", horasParadas.custoHorasParadas],
+          ]
+        : []),
       ["Número de profissionais", nd.numeroProfissionais],
     ]);
     XLSX.utils.book_append_sheet(wb, wsInd, "Indicadores");
@@ -257,7 +275,7 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
         "Horas/atend.",
         "Atendimentos/mês",
         "Margem contrib. unit. (R$)",
-        "Lucro projetado/mês (R$)",
+        "Lucro do serviço/mês, antes das horas paradas (R$)",
         "Status",
       ],
       ...servicosCalc.map((s) =>
@@ -427,9 +445,14 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
               pontoEquilibrioMes={peContabilRS}
               atendimentosEquilibrio={pontoEquilibrioMix}
               proLabore={N(nd.proLabore)}
+              horasParadas={servicosValidos.length > 0 ? horasParadas : null}
             />
           ) : (
-            <DRECard dre={dre} />
+            <DRECard dre={dre} horasParadas={horasParadas} />
+          )}
+
+          {!simples && horasParadas && servicosValidos.length > 0 && (
+            <HorasParadasCard hp={horasParadas} dre={dre} custoFixoPorHora={nd.custoFixoPorHora} />
           )}
 
           {dre.qtdInvalidos > 0 && (
@@ -534,6 +557,13 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
                     <p className="text-xs mt-1" style={{ color: t.textMuted }}>
                       média simples entre os {servicosValidos.length} serviços válidos
                     </p>
+                    {/* Issue #81 (B4): por que o mês sobra menos que a margem de cada serviço. */}
+                    {horasParadas?.custoHorasParadas > 0.005 && dre.receitaBruta > 0 && (
+                      <p className="text-xs mt-2" style={{ color: t.text }}>
+                        O mês fecha com {fmtPct((dre.resultadoOperacional / dre.receitaBruta) * 100)} da receita porque as horas paradas
+                        custam {fmtBRL(horasParadas.custoHorasParadas)}, que nenhum preço cobre. Veja "Agenda e horas paradas".
+                      </p>
+                    )}
                   </>
                 )}
               </IndicadorCard>
@@ -811,6 +841,15 @@ function MemorialCalculo({
               {negocio.diasMes} dias = {nd.horasTotais}h/mês
             </td>
           </tr>
+          {nd.tempoNaoProdutivoPct > 0 && (
+            <tr>
+              <td style={{ padding: "3px 0", color: c.mudo }}>Capacidade prática (base do custo fixo por hora)</td>
+              <td style={{ padding: "3px 0", textAlign: "right", fontWeight: 600 }}>
+                {nd.horasTotais}h × (1 − {fmtPct(nd.tempoNaoProdutivoPct, Number.isInteger(nd.tempoNaoProdutivoPct) ? 0 : 1)}) ={" "}
+                {fmtHoras(nd.horasPraticas)}/mês
+              </td>
+            </tr>
+          )}
           <tr>
             <td style={{ padding: "3px 0", color: c.mudo }}>Regime tributário</td>
             <td style={{ padding: "3px 0", textAlign: "right", fontWeight: 600 }}>
