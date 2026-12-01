@@ -26,6 +26,8 @@ export const NEGOCIO_PADRAO = {
   diasMes: "26",
   horasDia: "8",
   numeroProfissionais: "1",
+  // Issue #81: % das horas em que não dá para atender. Vazio = 0%, sem número de mercado.
+  tempoNaoProdutivoPct: "",
   proLabore: "",
   regime: "indefinido",
   meiDas: "",
@@ -80,6 +82,10 @@ export function gerarDadosExemplo() {
     diasMes: "26",
     horasDia: "8",
     numeroProfissionais: "2",
+    // Issue #81: sem número de mercado para o tempo em que não dá para atender, o
+    // exemplo fica em 0% (capacidade prática = total) e os preços não mudam. A
+    // pessoa ajusta no Negócio para ver o efeito.
+    tempoNaoProdutivoPct: "",
     proLabore: "2200",
     regime: "simples",
     rbt12: "90000",

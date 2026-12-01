@@ -28,10 +28,12 @@ import {
   computeNegocioDerivado,
   FORMAS_PAGAMENTO,
   fmtBRL,
+  fmtHoras,
   fmtPct,
   N,
   parceiroValido,
   precoUnitarioItem,
+  TEMPO_NAO_PRODUTIVO_MAX_PCT,
   VINCULOS_PROFISSIONAL,
   vinculoDe,
 } from "../../calculos.js";
@@ -991,12 +993,13 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
         )}
 
         <SecaoColapsavel
-          resumo={`${nd.horasTotais || 0}h/mês`}
+          resumo={nd.tempoNaoProdutivoPct > 0 ? `${fmtHoras(nd.horasPraticas)}/mês práticas` : `${nd.horasTotais || 0}h/mês`}
           abertoInicial={!configuradoSalvo}
           titulo="Capacidade produtiva"
           icon={Clock3}
         >
-          <div className="grid grid-cols-3 gap-2">
+          {/* Em 375 px, três colunas sobrepunham "Dias trabalhados/mês" e "Horas por profissional/dia". */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <Campo label="Número de profissionais" hint="incluindo você, sem contar quem aluga cadeira — MEI sozinho(a) = 1">
               <CampoNumero value={n.numeroProfissionais} onChange={(v) => setN({ ...n, numeroProfissionais: v })} />
             </Campo>
@@ -1011,6 +1014,29 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
             Capacidade total: <span className="font-num font-medium">{nd.horasTotais || 0} horas/mês</span> ({nd.numeroProfissionais}{" "}
             {nd.numeroProfissionais > 1 ? "profissionais" : "profissional"} × {n.horasDia || 0}h × {n.diasMes || 0} dias)
           </p>
+          {/* Issue #81: capacidade prática, a base do custo fixo por hora. */}
+          <div className="mt-3 sm:max-w-xs">
+            <CampoPct
+              label="Tempo em que não dá para atender"
+              value={n.tempoNaoProdutivoPct ?? ""}
+              onChange={(v) => setN({ ...n, tempoNaoProdutivoPct: v })}
+              ajuda="Parte das horas de trabalho em que ninguém pode ser atendido: intervalos, limpeza e arrumação, atrasos e faltas. Em branco, o app usa 0%. Vale ir ajustando com a sua rotina."
+              faq="horas-paradas"
+            />
+          </div>
+          {nd.tempoNaoProdutivoPct > 0 && (
+            <p className="text-xs mt-2" style={{ color: t.textMuted }}>
+              Capacidade prática: <span className="font-num font-medium">{fmtHoras(nd.horasPraticas)}/mês</span> (sem os{" "}
+              {fmtPct(nd.tempoNaoProdutivoPct, Number.isInteger(nd.tempoNaoProdutivoPct) ? 0 : 1)} em que não dá para atender). O custo fixo
+              por hora é calculado sobre ela.
+            </p>
+          )}
+          {N(n.tempoNaoProdutivoPct) > TEMPO_NAO_PRODUTIVO_MAX_PCT && (
+            <div className="flex gap-2 items-start rounded-xl p-3 mt-2 text-sm" style={{ background: t.warningSoft, color: t.warningText }}>
+              <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+              <span>O app considera no máximo {TEMPO_NAO_PRODUTIVO_MAX_PCT}% de tempo em que não dá para atender. Revise esse número.</span>
+            </div>
+          )}
           {(N(n.diasMes) > 31 || N(n.horasDia) > 24) && (
             <div className="flex gap-2 items-start rounded-xl p-3 mt-2 text-sm" style={{ background: t.warningSoft, color: t.warningText }}>
               <AlertTriangle size={15} className="mt-0.5 shrink-0" />
@@ -1270,7 +1296,10 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
           <div className="grid grid-cols-2 gap-3 mt-3">
             <ResumoItem label="Custo fixo total/mês" valor={fmtBRL(nd.custoFixoTotal)} />
             <ResumoItem label="Custo fixo por hora" valor={fmtBRL(nd.custoFixoPorHora)} />
-            <ResumoItem label="Capacidade/mês" valor={`${nd.horasTotais || 0} h`} />
+            <ResumoItem
+              label={nd.tempoNaoProdutivoPct > 0 ? "Capacidade prática/mês" : "Capacidade/mês"}
+              valor={nd.tempoNaoProdutivoPct > 0 ? fmtHoras(nd.horasPraticas) : `${nd.horasTotais || 0} h`}
+            />
             <ResumoItem label="Imposto sobre preço" valor={fmtPct(nd.impostoPct, 2)} />
             {nd.receitaAluguelCadeiras > 0 && (
               <ResumoItem label="Aluguel de cadeiras recebido" valor={`− ${fmtBRL(nd.receitaAluguelCadeiras)}`} />
@@ -1280,7 +1309,7 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
           </div>
           {nd.receitaAluguelCadeiras > 0 && (
             <p className="text-[11px] mt-3" style={{ color: "rgba(255,255,255,.85)" }}>
-              O custo fixo por hora já desconta o aluguel recebido: {fmtBRL(nd.custoFixoLiquido)} ÷ {nd.horasTotais || 0} h.
+              O custo fixo por hora já desconta o aluguel recebido: {fmtBRL(nd.custoFixoLiquido)} ÷ {fmtHoras(nd.horasPraticas)}.
             </p>
           )}
         </div>

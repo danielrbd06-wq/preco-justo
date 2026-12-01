@@ -10,6 +10,7 @@ import {
   ANEXO_V,
   aliquotaEfetiva,
   calcularComissaoEquipe,
+  calcularHorasParadas,
   calcularIndicadoresGerenciais,
   calcularParaExibicao,
   calcularPrecoMinimoPacote,
@@ -25,6 +26,7 @@ import {
   diasDesde,
   distanciaKm,
   equivalenteEmValorCobrado,
+  fmtHoras,
   fmtPct,
   linhasPlanilhaObservatorio,
   margemPorHora,
@@ -39,13 +41,16 @@ import {
   pisoDoServico,
   pontoEquilibrioSemanal,
   posicaoNaConcorrencia,
+  precoComAgendaDeHoje,
   precoUnitarioItem,
   receitaDoSalao,
+  TEMPO_NAO_PRODUTIVO_MAX_PCT,
   taxaEfetiva,
   textoParteContasFixas,
   ultimoPrecoPorConcorrente,
   vinculoDe,
 } from "./calculos.js";
+import { gerarDadosExemplo } from "./dados/negocio.js";
 
 /* Mesmo cenário do "Carregar exemplo": salão de 2 profissionais no Simples. */
 const negocioExemplo = () => ({
@@ -1148,5 +1153,135 @@ describe("cartões de serviço: parte das contas fixas e margem por hora (Issues
     expect(margemPorHora(30, -1)).toBeNull();
     expect(margemPorHora(30, "")).toBeNull();
     expect(margemPorHora(-6, 2)).toBeCloseTo(-3, 10);
+  });
+});
+
+/* Issue #81: três bases de capacidade. Total = tamanho do negócio; prática = base do  */
+/* custo fixo por hora (preço); agenda = horas planejadas. Os valores esperados saem   */
+/* do exemplo do app: R$ 3.560 de contas fixas, 2 × 8 h × 26 dias = 416 h e agenda de  */
+/* 160 h (progressiva 15 × 3 h, coloração 30 × 1,5 h, escova 70 × 1 h).                */
+describe("Issue #81: capacidade prática e custo das horas paradas", () => {
+  const exemplo = (tempoNaoProdutivoPct) => {
+    const d = gerarDadosExemplo();
+    const nd = computeNegocioDerivado({ ...d.negocio, tempoNaoProdutivoPct });
+    const sc = comCalc(d.servicos, nd);
+    const validos = sc.filter((x) => x.calc.status === "ok");
+    return { nd, sc, validos, dre: montarDRE(sc, nd), hp: calcularHorasParadas(validos, nd) };
+  };
+  const preco = (sc, nome) => sc.find((x) => x.nome === nome).calc.preco;
+
+  it("em branco vale 0%: a prática é a total e os preços não mudam", () => {
+    const { nd, sc } = exemplo("");
+    expect(nd.tempoNaoProdutivoPct).toBe(0);
+    expect(nd.horasPraticas).toBe(416);
+    expect(nd.custoFixoPorHora).toBeCloseTo(3560 / 416, 10);
+    expect(preco(sc, "Escova")).toBeCloseTo(50.16, 2);
+    expect(preco(sc, "Coloração")).toBeCloseTo(118.99, 2);
+    expect(preco(sc, "Progressiva")).toBeCloseTo(199.09, 2);
+    // Dados salvos antes da Issue #81 não têm o campo: mesmo resultado.
+    const d = gerarDadosExemplo();
+    delete d.negocio.tempoNaoProdutivoPct;
+    expect(computeNegocioDerivado(d.negocio).custoFixoPorHora).toBeCloseTo(3560 / 416, 10);
+  });
+
+  it("com 15%, a prática é 85% da total e é a base do custo fixo por hora", () => {
+    const { nd, sc } = exemplo("15");
+    expect(nd.tempoNaoProdutivoPct).toBe(15);
+    expect(nd.horasTotais).toBe(416);
+    expect(nd.horasPraticas).toBeCloseTo(353.6, 10);
+    expect(nd.custoFixoPorHora).toBeCloseTo(3560 / 353.6, 10); // R$ 10,07
+    expect(preco(sc, "Escova")).toBeCloseTo(54.36, 2);
+  });
+
+  it("o percentual fica entre 0% e o teto de 90%", () => {
+    const d = gerarDadosExemplo();
+    expect(TEMPO_NAO_PRODUTIVO_MAX_PCT).toBe(90);
+    expect(computeNegocioDerivado({ ...d.negocio, tempoNaoProdutivoPct: "-5" }).horasPraticas).toBe(416);
+    const noTeto = computeNegocioDerivado({ ...d.negocio, tempoNaoProdutivoPct: "95" });
+    expect(noTeto.tempoNaoProdutivoPct).toBe(90);
+    expect(noTeto.horasPraticas).toBeCloseTo(41.6, 10);
+    expect(computeNegocioDerivado({ ...d.negocio, tempoNaoProdutivoPct: "90" }).horasPraticas).toBeCloseTo(41.6, 10);
+    expect(computeNegocioDerivado({ ...d.negocio, horasDia: "0", tempoNaoProdutivoPct: "15" }).custoFixoPorHora).toBe(0);
+  });
+
+  it("exemplo: 160 h de 416 h (38%) e R$ 2.190,77 de horas paradas", () => {
+    const { hp } = exemplo("");
+    expect(hp.horasTotais).toBe(416);
+    expect(hp.horasPraticas).toBe(416);
+    expect(hp.horasNaoProdutivas).toBe(0);
+    expect(hp.horasAgenda).toBe(160);
+    expect(hp.horasParadas).toBe(256);
+    expect(hp.ocupacaoTotalPct).toBeCloseTo((160 / 416) * 100, 10);
+    expect(hp.ocupacaoPraticaPct).toBeCloseTo((160 / 416) * 100, 10);
+    expect(hp.custoHorasParadas).toBeCloseTo(2190.77, 2); // 256 × 3.560 ÷ 416
+    expect(hp.acimaDaCapacidadePratica).toBe(false);
+    expect(hp.custoFixoPorHoraAgenda).toBeCloseTo(22.25, 10); // 3.560 ÷ 160
+  });
+
+  it("lucro dos serviços − horas paradas = resultado da DRE (R$ 326,06, 3,2% da receita)", () => {
+    const { hp, dre, validos } = exemplo("");
+    const somaLucroProjetado = validos.reduce((s, x) => s + x.calc.lucroProjetadoMes, 0);
+    expect(hp.lucroServicosAntesHorasParadas).toBeCloseTo(somaLucroProjetado, 8);
+    expect(hp.lucroServicosAntesHorasParadas).toBeCloseTo(2516.83, 2);
+    expect(dre.resultadoOperacional).toBeCloseTo(326.06, 2);
+    expect(hp.lucroServicosAntesHorasParadas - hp.custoHorasParadas).toBeCloseTo(dre.resultadoOperacional, 8);
+    expect((dre.resultadoOperacional / dre.receitaBruta) * 100).toBeCloseTo(3.2, 1);
+  });
+
+  it("com 15%, a conta com a DRE continua fechando, sobre as horas práticas", () => {
+    const { hp, dre, nd } = exemplo("15");
+    expect(hp.horasNaoProdutivas).toBeCloseTo(62.4, 10);
+    expect(hp.horasParadas).toBeCloseTo(193.6, 10);
+    expect(hp.ocupacaoTotalPct).toBeCloseTo((160 / 416) * 100, 10);
+    expect(hp.ocupacaoPraticaPct).toBeCloseTo((160 / 353.6) * 100, 10);
+    expect(hp.custoHorasParadas).toBeCloseTo(193.6 * nd.custoFixoPorHora, 8);
+    expect(hp.lucroServicosAntesHorasParadas - hp.custoHorasParadas).toBeCloseTo(dre.resultadoOperacional, 8);
+  });
+
+  it("capacidade toda usada: custo zero; agenda acima da prática: avisa", () => {
+    const nd = { horasTotais: 100, horasPraticas: 80, custoFixoPorHora: 10, custoFixoLiquido: 800 };
+    const servico = (horas, atend) => ({
+      horasPorAtendimento: horas,
+      atendimentosMes: atend,
+      calc: { margemContribuicaoUnitaria: 50, custoFixoRateado: 10 * horas },
+    });
+    const cheia = calcularHorasParadas([servico(2, 40)], nd);
+    expect(cheia.horasAgenda).toBe(80);
+    expect(cheia.horasParadas).toBe(0);
+    expect(cheia.custoHorasParadas).toBe(0);
+    expect(cheia.acimaDaCapacidadePratica).toBe(false);
+    expect(cheia.lucroServicosAntesHorasParadas).toBe((50 - 20) * 40);
+    const acima = calcularHorasParadas([servico(2, 45)], nd);
+    expect(acima.horasParadas).toBe(0);
+    expect(acima.custoHorasParadas).toBe(0);
+    expect(acima.acimaDaCapacidadePratica).toBe(true);
+    const vazia = calcularHorasParadas([], nd);
+    expect(vazia.horasAgenda).toBe(0);
+    expect(vazia.horasParadas).toBe(80);
+    expect(vazia.custoHorasParadas).toBe(800);
+    expect(vazia.custoFixoPorHoraAgenda).toBeNull();
+    expect(calcularHorasParadas([], { ...nd, horasPraticas: 0 }).ocupacaoPraticaPct).toBeNull();
+    expect(calcularHorasParadas([], { horasTotais: 0 })).toBeNull();
+    expect(calcularHorasParadas([], null)).toBeNull();
+  });
+
+  it("preço que cobriria tudo com a agenda de hoje: escova R$ 88,19 (alerta, não preço)", () => {
+    const { nd, sc, hp } = exemplo("");
+    const escova = sc.find((x) => x.nome === "Escova");
+    expect(precoComAgendaDeHoje(escova, nd, hp.horasAgenda)).toBeCloseTo(88.19, 2);
+    // Mesma conta com o custo fixo por hora da agenda (3.560 ÷ 160 = R$ 22,25).
+    expect(precoComAgendaDeHoje(escova, nd, 160)).toBeCloseTo(calcularServico(escova, { ...nd, custoFixoPorHora: 22.25 }).preco, 8);
+    expect(precoComAgendaDeHoje(escova, nd, 416)).toBeNull(); // sem horas paradas
+    expect(precoComAgendaDeHoje(escova, nd, 500)).toBeNull();
+    expect(precoComAgendaDeHoje(escova, nd, 0)).toBeNull();
+    expect(precoComAgendaDeHoje(escova, null, 160)).toBeNull();
+    expect(precoComAgendaDeHoje({ ...escova, margemPct: 90 }, nd, 160)).toBeNull(); // trava percentual
+  });
+
+  it("horas no padrão brasileiro", () => {
+    expect(fmtHoras(353.6)).toBe("353,6 h");
+    expect(fmtHoras(416)).toBe("416 h");
+    expect(fmtHoras(193.64)).toBe("193,6 h");
+    expect(fmtHoras(Number.NaN)).toBe("0 h");
   });
 });

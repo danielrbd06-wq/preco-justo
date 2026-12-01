@@ -7,10 +7,12 @@ import {
   calcularReverso,
   calcularServico,
   comissaoEfetiva,
+  fmtHoras,
   fmtPct,
   N,
   normalizarValorBR,
   parcelaParceiro,
+  precoComAgendaDeHoje,
   taxaEfetiva,
 } from "../../calculos.js";
 import { useToast } from "../../componentes/base.jsx";
@@ -21,7 +23,7 @@ import { useModoApp } from "../../modoApp.js";
 import { useT } from "../../tema.js";
 import { BibliotecaServicos, ComparativoPacote, ComparativoPreco, MontadorPacote } from "./Biblioteca.jsx";
 import { BlocoComissaoETaxa, ListaCustosVariaveis } from "./CustosEComissao.jsx";
-import { DecomposicaoCard, ResultadoCard, ResultadoReversoCard, SimuladorSensibilidade } from "./Resultados.jsx";
+import { AlertaAgendaCard, DecomposicaoCard, ResultadoCard, ResultadoReversoCard, SimuladorSensibilidade } from "./Resultados.jsx";
 
 /* Abas de acesso rápido — mesma ação de clicar num card da biblioteca, só  */
 /* que sempre visíveis e mais rápidas pra alternar entre serviços que já    */
@@ -398,25 +400,23 @@ export function Calculadora({
   );
 
   const horasEsteServico = N(horasAtendimento) * N(atendimentosMes);
-  const capacidadeRestante = (nd?.horasTotais || 0) - horasComprometidas;
-  const jornadaIrreal = nd?.horasTotais > 0 && horasEsteServico > capacidadeRestante;
+  // Issue #81: a jornada é conferida contra a capacidade prática (o que dá para vender
+  // de verdade); sem tempo não produtivo informado, ela é igual à total.
+  const capacidadeRestante = (nd?.horasPraticas || 0) - horasComprometidas;
+  const jornadaIrreal = nd?.horasPraticas > 0 && horasEsteServico > capacidadeRestante;
 
-  const resultadoA = useMemo(
-    () =>
-      calcularServico(
-        {
-          custosVariaveis,
-          comissaoPct,
-          comissaoModo,
-          comissaoEhCotaParte,
-          taxaCartaoPct,
-          taxaModo,
-          margemPct,
-          horasPorAtendimento: horasAtendimento,
-          atendimentosMes: N(atendimentosMes),
-        },
-        nd,
-      ),
+  const entradaA = useMemo(
+    () => ({
+      custosVariaveis,
+      comissaoPct,
+      comissaoModo,
+      comissaoEhCotaParte,
+      taxaCartaoPct,
+      taxaModo,
+      margemPct,
+      horasPorAtendimento: horasAtendimento,
+      atendimentosMes: N(atendimentosMes),
+    }),
     [
       custosVariaveis,
       comissaoPct,
@@ -427,9 +427,26 @@ export function Calculadora({
       margemPct,
       horasAtendimento,
       atendimentosMes,
-      nd,
     ],
   );
+  const resultadoA = useMemo(() => calcularServico(entradaA, nd), [entradaA, nd]);
+  // Issue #81: preço que pagaria todas as contas fixas só com a agenda de hoje (os
+  // serviços salvos mais este). Alerta, não preço sugerido.
+  const horasAgenda = horasComprometidas + horasEsteServico;
+  const precoAgenda = useMemo(
+    () => (modo === "descobrir" && resultadoA.status === "ok" && !jornadaIrreal ? precoComAgendaDeHoje(entradaA, nd, horasAgenda) : null),
+    [modo, resultadoA.status, jornadaIrreal, entradaA, nd, horasAgenda],
+  );
+  const alertaAgenda =
+    precoAgenda !== null ? (
+      <AlertaAgendaCard
+        precoAgenda={precoAgenda}
+        preco={resultadoA.preco}
+        horasAgenda={horasAgenda}
+        horasPraticas={nd.horasPraticas}
+        pratica={nd.tempoNaoProdutivoPct > 0}
+      />
+    ) : null;
 
   const resultadoB = useMemo(
     () =>
@@ -794,7 +811,7 @@ export function Calculadora({
                 </Campo>
               </div>
               <p className="text-xs mt-2" style={{ color: t.textMuted }}>
-                Capacidade livre no negócio: <span className="font-num font-medium">{Math.max(0, capacidadeRestante)}h/mês</span>
+                Capacidade livre no negócio: <span className="font-num font-medium">{fmtHoras(Math.max(0, capacidadeRestante))}/mês</span>
               </p>
             </div>
 
@@ -802,8 +819,8 @@ export function Calculadora({
               <div className="pop-in flex gap-2 items-start rounded-xl p-3" style={{ background: t.dangerSoft, color: t.danger }}>
                 <AlertTriangle size={16} className="mt-0.5 shrink-0" />
                 <p className="text-sm">
-                  Trava de jornada: este serviço pediria {horasEsteServico}h/mês, mas só sobram {Math.max(0, capacidadeRestante)}h depois do
-                  que já está comprometido com outros serviços salvos.
+                  Trava de jornada: este serviço pediria {fmtHoras(horasEsteServico)}/mês, mas só sobram{" "}
+                  {fmtHoras(Math.max(0, capacidadeRestante))} depois do que já está comprometido com outros serviços salvos.
                 </p>
               </div>
             )}
@@ -853,6 +870,7 @@ export function Calculadora({
                   atendimentosMes={atendimentosMes}
                   custoFixoMes={nd?.custoFixoLiquido}
                 />
+                {alertaAgenda}
                 {resultadoA.status === "ok" && (
                   <DecomposicaoCard
                     materiais={resultadoA.totalVariaveis}
@@ -1128,14 +1146,14 @@ export function Calculadora({
                 </Campo>
               </div>
               <p className="text-xs" style={{ color: t.textMuted }}>
-                Capacidade livre no negócio: <span className="font-num font-medium">{Math.max(0, capacidadeRestante)}h/mês</span>
+                Capacidade livre no negócio: <span className="font-num font-medium">{fmtHoras(Math.max(0, capacidadeRestante))}/mês</span>
               </p>
               {jornadaIrreal && (
                 <div className="pop-in flex gap-2 items-start rounded-xl p-3" style={{ background: t.dangerSoft, color: t.danger }}>
                   <AlertTriangle size={16} className="mt-0.5 shrink-0" />
                   <p className="text-sm">
-                    Trava de jornada: este serviço pediria {horasEsteServico}h/mês, mas só sobram {Math.max(0, capacidadeRestante)}h depois
-                    do que já está comprometido com outros serviços salvos.
+                    Trava de jornada: este serviço pediria {fmtHoras(horasEsteServico)}/mês, mas só sobram{" "}
+                    {fmtHoras(Math.max(0, capacidadeRestante))} depois do que já está comprometido com outros serviços salvos.
                   </p>
                 </div>
               )}
@@ -1220,6 +1238,7 @@ export function Calculadora({
                     atendimentosMes={atendimentosMes}
                     custoFixoMes={nd?.custoFixoLiquido}
                   />
+                  {alertaAgenda}
                   {resultadoA.status === "ok" && (
                     <DecomposicaoCard
                       materiais={resultadoA.totalVariaveis}

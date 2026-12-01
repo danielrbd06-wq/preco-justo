@@ -43,7 +43,7 @@ export const FAQ_DADOS = [
           },
           {
             tipo: "texto",
-            texto: `O método mais simples e defensável para um negócio pequeno é: somar todos os custos fixos do mês, dividir pelo total de horas de atendimento disponíveis (ou realizadas) no mês, chegando a um "custo fixo por hora de cadeira". Cada serviço recebe a fatia proporcional ao tempo que ocupa.`,
+            texto: `O método mais simples e defensável para um negócio pequeno é: somar todos os custos fixos do mês, dividir pelo total de horas de atendimento disponíveis (ou realizadas) no mês, chegando a um "custo fixo por hora de cadeira". Cada serviço recebe a fatia proporcional ao tempo que ocupa. No app, a divisão é pelas horas práticas: as horas de trabalho do mês menos o tempo em que não dá para atender (intervalos, limpeza, atrasos e faltas), que você informa no Negócio.`,
           },
           {
             tipo: "exemplo",
@@ -393,6 +393,50 @@ export const FAQ_DADOS = [
           {
             tipo: "texto",
             texto: `Com profissionais-parceiros (Lei do Salão-Parceiro), a cota-parte deles não é receita do salão. Por isso os pontos de equilíbrio, a margem de segurança, a sazonalidade e os gráficos de Evolução e da Projeção de caixa usam a receita do salão: o valor cobrado dos clientes menos a cota-parte. Para facilitar a comparação com o que passa na maquininha, o app mostra ao lado quanto cada ponto representa em valor cobrado. Exemplo: com R$ 20.000 cobrados e R$ 4.000 de cota-parte, um ponto de equilíbrio de R$ 12.000 de receita do salão equivale a R$ 15.000 cobrados (12.000 × 20.000 ÷ 16.000). A margem de segurança é a mesma nas duas réguas.`,
+          },
+        ],
+      },
+      {
+        id: "horas-paradas",
+        pergunta: "Por que cada serviço tem 25% de margem, mas o mês sobra bem menos?",
+        blocos: [
+          {
+            tipo: "texto",
+            texto: `Porque o preço de cada serviço carrega só a parte das contas fixas das horas que ele ocupa: o custo fixo por hora vezes a duração do atendimento. Se a agenda planejada não ocupa todas as horas em que daria para atender, as contas fixas das horas vazias não entram em preço nenhum. Essas são as horas paradas, e o custo delas sai do lucro do mês.`,
+          },
+          {
+            tipo: "lista",
+            itens: [
+              {
+                titulo: "Capacidade total",
+                texto: `profissionais × dias × horas por dia. Responde "quanto tempo o negócio tem?" e mostra o tamanho de toda a ociosidade.`,
+              },
+              {
+                titulo: "Capacidade prática",
+                texto: `a total menos o tempo em que não dá para atender (intervalos, limpeza, atrasos, faltas), que você informa no Negócio. Responde "quanto dá para vender de verdade?" e é a base do custo fixo por hora, ou seja, do preço.`,
+              },
+              {
+                titulo: "Agenda planejada",
+                texto: `atendimentos por mês × horas de cada serviço, que o app já soma a partir da Calculadora. Responde "quanto vou vender com a agenda de hoje?" e mostra o custo das horas paradas.`,
+              },
+            ],
+          },
+          { tipo: "formula", texto: `Custo das horas paradas = (horas práticas − horas da agenda) × custo fixo por hora` },
+          {
+            tipo: "exemplo",
+            texto: `No exemplo do Salão da Maria, são 416 horas no mês (2 profissionais × 8 h × 26 dias) e R$ 8,56 de custo fixo por hora (R$ 3.560 ÷ 416). A agenda planejada usa 160 horas (progressiva 15 × 3 h, coloração 30 × 1,5 h e escova 70 × 1 h), 38% do total. As outras 256 horas custam R$ 2.190,77. Com 25% de margem, os serviços deixariam R$ 2.516,83 no mês; menos as horas paradas, sobram R$ 326,06, 3,2% da receita.`,
+          },
+          {
+            tipo: "texto",
+            texto: `Por que o preço usa a capacidade prática, e não a agenda? Com um tempo não produtivo hipotético de 15%, a escova sairia por R$ 50,16 com a capacidade total (R$ 8,56 por hora), R$ 54,36 com a prática (353,6 h; R$ 10,07 por hora) e R$ 88,19 com a agenda de hoje (160 h; R$ 22,25 por hora). Com a agenda como base, o preço quase dobraria: isso afasta clientes, esvazia mais a agenda, o preço sobe de novo e o ciclo se repete. Por isso o app mostra esse preço só como alerta.`,
+          },
+          {
+            tipo: "texto",
+            texto: `O app não sugere um percentual para o tempo em que não dá para atender, porque ele muda de um negócio para outro. Uma forma de estimar: se, num dia de 8 horas de trabalho, cerca de 1 hora vai em intervalos, limpeza e esperas, são 12,5%. Comece com a sua estimativa e ajuste com a rotina. Em branco, o app usa 0%.`,
+          },
+          {
+            tipo: "texto",
+            texto: `Horas paradas são um problema de agenda e de divulgação, não de preço. O que costuma ajudar é ocupar os horários de menos movimento: divulgar esses horários, montar pacotes e lembrar clientes antigos.`,
           },
         ],
       },
