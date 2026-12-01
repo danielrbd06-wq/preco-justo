@@ -1,7 +1,7 @@
 /* Calculadora: resultado do preço, preço a partir da margem e simulador. */
 import { AlertTriangle, Info, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
-import { calcularReverso, fmtBRL, fmtPct, N, pontoEquilibrioSemanal } from "../../calculos.js";
+import { calcularReverso, fmtBRL, fmtPct, N, parteContasFixasCoberta, pontoEquilibrioSemanal } from "../../calculos.js";
 import { CaixaSemaforo } from "../../componentes/base.jsx";
 import { GraficoRoscaPreco } from "../../componentes/GraficoRoscaPreco.jsx";
 import { GRADIENTE, useT } from "../../tema.js";
@@ -38,7 +38,7 @@ function SemaforoDiagnostico({ diagnostico, r, margemMetaPct }) {
 const fmtOuTraco = (v) => (v === null || v === undefined || !Number.isFinite(v) ? "—" : fmtBRL(v));
 
 /* Painel de resultados do Modo B — tudo derivado do preço informado.      */
-export function ResultadoReversoCard({ r, margemMetaPct, horas, diasMesNegocio }) {
+export function ResultadoReversoCard({ r, margemMetaPct, horas, atendimentosMes, custoFixoMes }) {
   const t = useT();
   const [detalheAberto, setDetalheAberto] = useState(false);
 
@@ -53,7 +53,8 @@ export function ResultadoReversoCard({ r, margemMetaPct, horas, diasMesNegocio }
   }
 
   const peMensal = Number.isFinite(r.pontoEquilibrioServico) ? Math.ceil(r.pontoEquilibrioServico) : null;
-  const peSemanal = peMensal !== null ? Math.ceil(pontoEquilibrioSemanal(r.pontoEquilibrioServico, diasMesNegocio)) : null;
+  // Issue #84: a parte das contas fixas que o serviço paga vem antes do equilíbrio "se fosse o único".
+  const parteFixas = parteContasFixasCoberta(r.margemContribuicaoUnitaria, atendimentosMes, custoFixoMes);
 
   return (
     <div className="space-y-3">
@@ -124,15 +125,14 @@ export function ResultadoReversoCard({ r, margemMetaPct, horas, diasMesNegocio }
           </div>
           <div>
             <p className="text-[11px]" style={{ color: t.textMuted }}>
-              Ponto de equilíbrio
+              Paga das contas fixas
             </p>
-            {peMensal !== null ? (
-              <p className="font-num text-xs font-medium" style={{ color: t.text }}>
-                {peMensal}/mês · {peSemanal}/semana
-              </p>
-            ) : (
-              <p className="font-num text-sm font-medium" style={{ color: t.text }}>
-                —
+            <p className="font-num text-sm font-medium" style={{ color: parteFixas !== null && parteFixas <= 0 ? t.danger : t.text }}>
+              {parteFixas !== null ? `${fmtPct(parteFixas)} do mês` : "—"}
+            </p>
+            {peMensal !== null && (
+              <p className="text-[10px] mt-0.5" style={{ color: t.textMuted }}>
+                sozinho, precisaria de {peMensal}/mês
               </p>
             )}
           </div>
@@ -280,7 +280,7 @@ export function SimuladorSensibilidade({
   );
 }
 
-export function ResultadoCard({ resultado, diasMesNegocio }) {
+export function ResultadoCard({ resultado, diasMesNegocio, atendimentosMes, custoFixoMes }) {
   const t = useT();
   if (resultado.status === "sem-volume") {
     return (
@@ -315,6 +315,10 @@ export function ResultadoCard({ resultado, diasMesNegocio }) {
     );
   }
 
+  // Issue #84: parte das contas fixas que o serviço paga com o volume planejado.
+  const parteFixas = parteContasFixasCoberta(resultado.margemContribuicaoUnitaria, atendimentosMes, custoFixoMes);
+  const parteFixasTexto =
+    parteFixas === null ? "—" : parteFixas <= 0 ? "não ajuda: margem zerada ou negativa" : `${fmtPct(parteFixas)} das contas fixas`;
   const dados = [
     { name: "Custo fixo rateado", value: resultado.custoFixoRateado, color: t.textMuted },
     { name: "Custo variável", value: resultado.totalVariaveis, color: t.secondary },
@@ -371,18 +375,16 @@ export function ResultadoCard({ resultado, diasMesNegocio }) {
         </div>
         <div className="col-span-2 pt-3" style={{ borderTop: "1px solid rgba(255,255,255,.2)" }}>
           <p className="text-[11px]" style={{ color: "rgba(255,255,255,.75)" }}>
-            Ponto de equilíbrio deste serviço
+            Parte das contas fixas do mês
           </p>
-          <p className="font-num text-sm mt-0.5 font-medium">
-            {Number.isFinite(resultado.pontoEquilibrioServico) ? `${Math.ceil(resultado.pontoEquilibrioServico)} atend./mês` : "—"}
-            {" · "}
-            {Number.isFinite(resultado.pontoEquilibrioServico)
-              ? `${Math.ceil(pontoEquilibrioSemanal(resultado.pontoEquilibrioServico, diasMesNegocio))} atend./semana`
-              : "—"}
-          </p>
-          <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,.65)" }}>
-            se só esse serviço existisse, cobriria o custo fixo do negócio inteiro
-          </p>
+          <p className="font-num text-sm mt-0.5 font-medium">{parteFixasTexto}</p>
+          {Number.isFinite(resultado.pontoEquilibrioServico) && (
+            <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,.75)" }}>
+              Se fosse o único serviço, precisaria de {Math.ceil(resultado.pontoEquilibrioServico)} atend./mês (
+              {Math.ceil(pontoEquilibrioSemanal(resultado.pontoEquilibrioServico, diasMesNegocio))}/semana) para pagar sozinho todas as
+              contas fixas.
+            </p>
+          )}
         </div>
       </div>
     </div>

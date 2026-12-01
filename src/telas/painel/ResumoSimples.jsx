@@ -7,7 +7,7 @@ import { Selo } from "../../componentes/base.jsx";
 import { Ajuda } from "../../componentes/campos.jsx";
 import { useT } from "../../tema.js";
 
-export function ResumoSimples({ dre, pontoEquilibrioMes, proLabore }) {
+export function ResumoSimples({ dre, pontoEquilibrioMes, atendimentosEquilibrio, proLabore }) {
   const t = useT();
   const comParceiros = N(dre.cotaParteParceiros) > 0;
   const entra = N(dre.receitaBruta) + N(dre.aluguelRecebido);
@@ -91,6 +91,14 @@ export function ResumoSimples({ dre, pontoEquilibrioMes, proLabore }) {
           <p className="text-sm mt-1" style={{ color: t.text }}>
             Fature pelo menos <strong className="font-num">{fmtBRL(pontoEquilibrioMes)}</strong> por mês, cerca de{" "}
             <strong className="font-num">{fmtBRL(pontoEquilibrioSemanal(pontoEquilibrioMes))}</strong> por semana.
+            {/* Issue #84: o equilíbrio do conjunto, em atendimentos, pelo mix de serviços. */}
+            {Number.isFinite(atendimentosEquilibrio) && atendimentosEquilibrio > 0 && (
+              <>
+                {" "}
+                Com o seu mix de serviços, isso dá cerca de <strong className="font-num">{Math.ceil(atendimentosEquilibrio)}</strong>{" "}
+                atendimentos no mês.
+              </>
+            )}
           </p>
         ) : (
           <p className="text-xs mt-1" style={{ color: t.textMuted }}>
