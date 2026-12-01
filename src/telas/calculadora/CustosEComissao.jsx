@@ -307,6 +307,7 @@ function ItemCustoVariavel({ item, onChange, onRemove, contexto }) {
           className={CAMPO}
           style={inputEst}
           placeholder="ex: shampoo"
+          aria-label="Nome do item"
           value={item.nome}
           onChange={(e) => setCampo("nome", e.target.value)}
         />
@@ -339,7 +340,11 @@ function ItemCustoVariavel({ item, onChange, onRemove, contexto }) {
 
       {modo === "direto" && (
         <div className="mt-2" style={{ width: 130 }}>
-          <CampoMoeda value={item.valor} onChange={(v) => setCampo("valor", v)} />
+          <CampoMoeda
+            value={item.valor}
+            onChange={(v) => setCampo("valor", v)}
+            rotulo={`Valor por atendimento${item.nome ? ` de ${item.nome}` : ""}`}
+          />
         </div>
       )}
 

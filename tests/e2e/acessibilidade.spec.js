@@ -55,6 +55,10 @@ for (const tema of ["light", "dark"]) {
       await irPara(page, "Calculadora");
       await page.getByRole("button", { name: "Novo serviço" }).first().click();
       await semViolacoes(page, "serviço novo");
+      // Issue #100: serviço salvo aberto para editar (custos preenchidos e gráfico do preço).
+      await page.getByRole("button", { name: "Editar Escova" }).first().click();
+      await expect(page.getByText("Pra onde vai cada real")).toBeVisible();
+      await semViolacoes(page, "serviço salvo em edição");
       await irPara(page, "Painel");
       await page.getByRole("button", { name: "Evolução e comparativos" }).click();
       await semViolacoes(page, "Painel com Evolução aberta");
