@@ -102,6 +102,7 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 | 25 | Página nova para testes: `/?novo` apaga os dados do app no aparelho e abre do zero; no robô, `/start novo` apaga a conversa anterior (Issue #74) | ✅ Implementado (`docs/issue-74-issue-e-pr.md`) |
 | 26 | Robô mais rápido: pouco raciocínio na Gemini (`thinkingLevel: "low"` / `thinkingBudget: 0`), foto de até 1.600 px e "digitando…" contínuo (Issue #76) | ✅ Implementado (`docs/issue-76-issue-e-pr.md`) |
 | 27 | Atalhos no cadastro: "Ver o exemplo pronto" sem preencher nada (modo simples, perfil do exemplo), "Você tem CNPJ?" com "Não tenho CNPJ" e "Pular esta parte" no último passo (Issue #78) | ✅ Implementado (`docs/issue-78-issue-e-pr.md`) |
+| 28 | `/?novo` pergunta antes de apagar: com dados de um negócio no aparelho, a folha "Começar do zero?" oferece manter, apagar ou baixar uma cópia antes; `/?novo=demo` apaga sem perguntar, para os celulares de demonstração (Issue #80) | ✅ Implementado (`docs/issue-80-issue-e-pr.md`) |
 
 ### Esteira de qualidade (Bloco 8) — vale para toda mudança
 - **Toda conta nova ou alterada vai para `src/calculos.js`, com teste em `src/calculos.test.js`.** Os valores esperados devem ser conferidos à mão e explicados no teste. Caminhos de dado faltando ou zerado também ganham teste (bloco "casos-limite"). Piso de cobertura de `calculos.js`, `copiaSeguranca.js` e `termos.js` (Bloco 15): **95% das linhas, 90% das funções e 85% dos ramos**; abaixo disso, a verificação falha.

@@ -23,7 +23,7 @@ import { computeNegocioDerivado } from "./calculos.js";
 import { AvisoNovaVersao } from "./componentes/AvisoNovaVersao.jsx";
 import { LimiteDeErro, SkeletonCard, useToast } from "./componentes/base.jsx";
 import { FaqLinkContext } from "./componentes/campos.jsx";
-import { FolhaAssistente, PainelDocumentoLegal, PainelExplicacao, TelaAceite } from "./componentes/folhas.jsx";
+import { FolhaAssistente, FolhaSessaoNova, PainelDocumentoLegal, PainelExplicacao, TelaAceite } from "./componentes/folhas.jsx";
 import { LogoMark, LogoWordmark } from "./componentes/marca.jsx";
 import { gerarDadosExemplo, NEGOCIO_PADRAO, PERFIL_EXEMPLO } from "./dados/negocio.js";
 import { abaVisivel, CHAVE_MODO, lerModo, MODOS, ModoAppCtx, useModoApp } from "./modoApp.js";
@@ -73,7 +73,7 @@ function EsqueletoAba() {
   );
 }
 
-function App({ onSair, nomeEstabelecimento } = {}) {
+function App({ onSair, nomeEstabelecimento, perguntarSessaoNova = false } = {}) {
   const [temaPref, setTemaPref] = useState("automatico");
   const [, setTemaCarregado] = useState(false);
   const [sistemaEscuro, setSistemaEscuro] = useState(() =>
@@ -133,6 +133,8 @@ function App({ onSair, nomeEstabelecimento } = {}) {
   const [aceite, setAceite] = useState(() => lerAceite(lerAceiteGuardado()));
   const [aceiteAnterior] = useState(() => Boolean(lerAceiteGuardado()));
   const [documentoLegal, setDocumentoLegal] = useState(null);
+  // Issue #80: aberto por /?novo num aparelho que já tem dados — pergunta antes de apagar.
+  const [perguntaSessaoNova, setPerguntaSessaoNova] = useState(perguntarSessaoNova);
   // Bloco 24: lançamento vindo do assistente do Telegram, esperando confirmação.
   const [lancamento, setLancamento] = useState(lerLancamentoDoEndereco);
   // Sobe a cada lançamento para remontar a aba aberta com os dados novos.
@@ -494,6 +496,7 @@ function App({ onSair, nomeEstabelecimento } = {}) {
             />
           )}
           {!aceite && <TelaAceite atualizacao={aceiteAnterior} onAceitar={aceitarTermos} onLer={setDocumentoLegal} />}
+          {perguntaSessaoNova && aceite && <FolhaSessaoNova onManter={() => setPerguntaSessaoNova(false)} />}
           {lancamento && aceite && negocio && servicos !== null && (
             <FolhaAssistente
               dados={lancamento}
