@@ -44,7 +44,8 @@ function CartaoPrivacidade({ aceite, onAbrirDocumento }) {
         </h2>
       </div>
       <p className="text-sm" style={{ color: t.text }}>
-        Seus dados ficam só neste aparelho. O Preço Justo não recebe nada do que você digita.
+        Seus dados ficam só neste aparelho. O Preço Justo não recebe nada do que você digita. O assistente do Telegram, opcional, tem regras
+        próprias: veja o Aviso de Privacidade, item 4.
       </p>
       {dataAceite && (
         <p className="text-xs" style={{ color: t.textMuted }}>

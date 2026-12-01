@@ -6,10 +6,12 @@
 /* VERSÃO PRELIMINAR, em revisão jurídica. Ao mudar qualquer texto que o    */
 /* usuário aceita, suba VERSAO_TERMOS: o app pede o aceite de novo.         */
 /* v0.2 (Bloco 14): Google Fonts saiu da lista de serviços de terceiros.    */
+/* v0.3 (Issue #82): o assistente do Telegram entrou nos Termos (item 4) e  */
+/* no Aviso (item 4: Telegram, Vercel e Google).                            */
 /* ======================================================================= */
 
-export const VERSAO_TERMOS = "0.2";
-export const DATA_TERMOS = "16 de outubro de 2026";
+export const VERSAO_TERMOS = "0.3";
+export const DATA_TERMOS = "1º de dezembro de 2026";
 
 // Registro do aceite: fica direto no localStorage, FORA do espaço de dados do
 // app (prefixo "preco-justo:cache-local:"). Assim ele não vai para a cópia de
@@ -50,9 +52,16 @@ const TEXTO_CONTATO = CONTATO_PRIVACIDADE
   ? `Para dúvidas sobre privacidade, fale com o responsável pelo app: ${CONTATO_PRIVACIDADE}.`
   : "O canal de contato do responsável pelo app será informado na versão final destes documentos.";
 
+/* Assistente do Telegram (Issue #82): aviso mostrado no primeiro lançamento   */
+/* vindo do robô. Como o aceite, fica fora do espaço de dados do app e guarda  */
+/* a versão dos termos: se os textos mudarem, o aviso aparece de novo.         */
+export const CHAVE_AVISO_ASSISTENTE = "preco-justo:aviso-assistente";
+export const AVISO_ASSISTENTE =
+  "O que você mandou ao robô passou pelo Telegram, pela Vercel e pela inteligência artificial do Google. Nesta fase de teste, a IA é a gratuita, em que o Google pode usar o conteúdo para melhorar os próprios produtos, e a conversa fica guardada no Telegram. Use só dados de exemplo: nada de nomes, telefones ou documentos.";
+
 /* Tela de aceite: o resumo que aparece antes de começar. */
 export const RESUMO_ACEITE = [
-  "Seus dados ficam só neste aparelho. O Preço Justo não recebe nada do que você digita.",
+  "Seus dados ficam só neste aparelho. O app não recebe nada do que você digita. O assistente do Telegram, opcional, tem regras próprias, explicadas no Aviso de Privacidade.",
   "Os cálculos são estimativas para apoiar suas decisões. Confira os valores importantes com seu contador.",
   "Baixe a cópia de segurança de vez em quando: se o aparelho for limpo ou trocado, é ela que traz seus dados de volta.",
 ];
@@ -79,6 +88,7 @@ const TERMOS_DE_USO = [
     titulo: "4. O que o app faz",
     paragrafos: [
       "O Preço Justo ajuda a calcular preços, custos, margem de contribuição, ponto de equilíbrio, impostos estimados do Simples Nacional e resultados do mês. Também permite anotar preços da concorrência no Observatório. Nesta versão o app é gratuito.",
+      "Em teste, um assistente opcional no Telegram ajuda a preencher o app por áudio, foto ou texto. O que você manda a ele passa por serviços de terceiros, como explica o Aviso de Privacidade (item 4). O app só grava o que o assistente trouxer depois que você confere e confirma.",
     ],
   },
   {
@@ -133,6 +143,7 @@ const AVISO_PRIVACIDADE = [
     titulo: "1. Resumo",
     paragrafos: [
       "O Preço Justo não recebe os dados do seu negócio. Tudo o que você digita fica guardado só no seu aparelho. Não há cadastro, login nem cookies de rastreamento. Este aviso segue a Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).",
+      "A exceção é o assistente do Telegram, opcional e em teste: o que você manda a ele passa pelos serviços descritos no item 4.",
     ],
   },
   {
@@ -159,13 +170,27 @@ const AVISO_PRIVACIDADE = [
     depois: ["Como esses serviços ficam fora do Brasil, o acesso envolve transferência internacional desses dados técnicos."],
   },
   {
-    titulo: "4. Arquivos que você baixa",
+    titulo: "4. Assistente do Telegram (opcional, em teste)",
+    paragrafos: [
+      "O assistente é um robô no Telegram que entende áudio, foto e texto e devolve um link que preenche o app. Usar o assistente é opcional. Quando você manda uma mensagem a ele, o conteúdo passa por três serviços:",
+    ],
+    itens: [
+      "Telegram: transmite a conversa e a guarda no próprio serviço, como qualquer conversa do Telegram, inclusive o link com os números lançados. Para apagar, use o comando /start novo no robô ou apague a conversa no Telegram;",
+      "Vercel (EUA): roda o robô, que recebe a mensagem, envia o conteúdo à inteligência artificial e devolve o link, sem guardar a mensagem nem o arquivo;",
+      "Google (Gemini, EUA): a inteligência artificial que entende o áudio, a foto e o texto. Nesta fase de teste, o app usa a faixa gratuita, em que o Google pode usar o conteúdo enviado para melhorar os próprios produtos.",
+    ],
+    depois: [
+      'Por isso, nesta fase, use só dados de exemplo: não mande nomes, telefones, documentos nem dados de clientes. O link que o robô devolve leva os números direto para o seu aparelho, e o app só grava depois que você confere e toca em "Lançar no app". Como esses serviços ficam fora do Brasil, o uso envolve transferência internacional do que você enviar.',
+    ],
+  },
+  {
+    titulo: "5. Arquivos que você baixa",
     paragrafos: [
       "A cópia de segurança (.json) e as planilhas (.xlsx) são criadas no próprio aparelho. Depois de baixadas, ficam sob sua guarda: quem tiver o arquivo consegue ver os dados.",
     ],
   },
   {
-    titulo: "5. Seus direitos",
+    titulo: "6. Seus direitos",
     paragrafos: ["Como os dados ficam com você, você mesmo exerce os direitos da LGPD (art. 18), direto no app:"],
     itens: [
       "ver e corrigir: em cada tela do app;",
@@ -175,21 +200,21 @@ const AVISO_PRIVACIDADE = [
     depois: [TEXTO_CONTATO],
   },
   {
-    titulo: "6. Dados da sua equipe",
+    titulo: "7. Dados da sua equipe",
     paragrafos: [
       "Se você cadastrar dados de outras pessoas, você é o responsável por eles perante a LGPD. O app só os guarda no seu aparelho.",
     ],
   },
   {
-    titulo: "7. Segurança",
+    titulo: "8. Segurança",
     paragrafos: [
       "Como os dados ficam no aparelho, a segurança deles depende de quem tem acesso a ele. Use senha ou bloqueio de tela e guarde a cópia de segurança em lugar protegido.",
     ],
   },
   {
-    titulo: "8. Mudanças neste aviso",
+    titulo: "9. Mudanças neste aviso",
     paragrafos: [
-      "Se o app passar a enviar qualquer dado a um servidor, como na futura média de preços da região, este aviso será atualizado antes. O app também vai pedir sua autorização separada, e participar será opcional.",
+      "Se o app passar a enviar outros dados a um servidor, como na futura média de preços da região, este aviso será atualizado antes. O app também vai pedir sua autorização separada, e participar será opcional.",
     ],
   },
 ];

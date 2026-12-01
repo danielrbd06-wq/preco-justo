@@ -505,6 +505,8 @@ function App({ onSair, nomeEstabelecimento, perguntarSessaoNova = false } = {}) 
               simples={simples}
               onConfirmar={confirmarLancamento}
               onFechar={() => setLancamento(null)}
+              onLerAviso={() => setDocumentoLegal("privacidade")}
+              pausada={Boolean(documentoLegal)}
             />
           )}
           {documentoLegal && <PainelDocumentoLegal documento={documentoLegal} onFechar={() => setDocumentoLegal(null)} />}

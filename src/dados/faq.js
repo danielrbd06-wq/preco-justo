@@ -482,7 +482,7 @@ export const FAQ_DADOS = [
           },
           {
             tipo: "texto",
-            texto: `Privacidade: o robô não guarda suas mensagens; os dados vão pelo link direto para o seu celular. Nesta fase de teste, a IA que entende áudio e foto é a gratuita do Google, que pode ler o conteúdo. Por isso, use só dados de exemplo e não mande nomes, telefones ou documentos pessoais.`,
+            texto: `Privacidade: o robô não guarda suas mensagens, e os números vão pelo link direto para o seu celular. Mas a conversa fica guardada no Telegram, como qualquer conversa, e, nesta fase de teste, a IA que entende áudio e foto é a gratuita do Google, que pode usar o conteúdo para melhorar os próprios produtos. Por isso, use só dados de exemplo e não mande nomes, telefones ou documentos pessoais. Para apagar a conversa, mande /start novo ao robô. Os detalhes estão no Aviso de Privacidade, item 4.`,
           },
           {
             tipo: "exemplo",

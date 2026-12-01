@@ -7,7 +7,7 @@ import { previaLancamento } from "../assistente.js";
 import { fmtBRL } from "../calculos.js";
 import { encontrarPerguntaFaq } from "../dados/faq.js";
 import { TOKENS, useT } from "../tema.js";
-import { DATA_TERMOS, DOCUMENTOS_LEGAIS, RESUMO_ACEITE, VERSAO_TERMOS } from "../termos.js";
+import { AVISO_ASSISTENTE, CHAVE_AVISO_ASSISTENTE, DATA_TERMOS, DOCUMENTOS_LEGAIS, RESUMO_ACEITE, VERSAO_TERMOS } from "../termos.js";
 import { Girando } from "./base.jsx";
 import { baixarCopiaSeguranca } from "./salvamento.jsx";
 
@@ -398,9 +398,63 @@ function LinhaPrevia({ principal, detalhe, valor }) {
 
 const horas = (h) => `${String(h).replace(".", ",")} h`;
 
-export function FolhaAssistente({ dados, negocio, servicos, simples, onConfirmar, onFechar }) {
+/* Issue #82: o aviso de privacidade do assistente aparece no primeiro       */
+/* lançamento (e de novo se os termos mudarem) e precisa ser marcado.         */
+function lerAvisoAssistenteVisto() {
+  try {
+    return window.localStorage.getItem(CHAVE_AVISO_ASSISTENTE) === VERSAO_TERMOS;
+  } catch {
+    return false;
+  }
+}
+function guardarAvisoAssistenteVisto() {
+  try {
+    window.localStorage.setItem(CHAVE_AVISO_ASSISTENTE, VERSAO_TERMOS);
+  } catch {
+    /* sem localStorage: o aviso aparece de novo na próxima vez */
+  }
+}
+
+function AvisoPrivacidadeAssistente({ ciente, onCiente, onLerAviso, desativado }) {
+  const t = useT();
+  return (
+    <div className="rounded-xl p-3 space-y-2.5" style={{ background: t.warningSoft, border: `1px solid ${t.warning}` }}>
+      <p className="text-xs font-semibold inline-flex items-center gap-1.5" style={{ color: t.warningText }}>
+        <ShieldCheck size={14} /> Antes do primeiro lançamento
+      </p>
+      <p className="text-xs leading-relaxed" style={{ color: t.text }}>
+        {AVISO_ASSISTENTE}
+      </p>
+      {onLerAviso && (
+        <button
+          type="button"
+          onClick={onLerAviso}
+          className="btn-press touch-target inline-flex items-center gap-1.5 text-xs font-medium underline underline-offset-2"
+          style={{ color: t.primaryText }}
+        >
+          <FileText size={13} /> Ler o Aviso de Privacidade (item 4)
+        </button>
+      )}
+      <label className="flex items-start gap-2 text-xs cursor-pointer" style={{ color: t.text }}>
+        <input
+          type="checkbox"
+          checked={ciente}
+          onChange={(e) => onCiente(e.target.checked)}
+          disabled={desativado}
+          className="mt-0.5 w-4 h-4 shrink-0 cursor-pointer"
+          style={{ accentColor: t.primary, colorScheme: t === TOKENS.escuro ? "dark" : "light" }}
+        />
+        <span>Entendi como o assistente usa o que eu mando.</span>
+      </label>
+    </div>
+  );
+}
+
+export function FolhaAssistente({ dados, negocio, servicos, simples, onConfirmar, onFechar, onLerAviso, pausada = false }) {
   const t = useT();
   const [etapa, setEtapa] = useState("conferir"); // conferir | lancando | pronto
+  const [avisoJaVisto] = useState(lerAvisoAssistenteVisto);
+  const [ciente, setCiente] = useState(avisoJaVisto);
   const fecharRef = useRef(null);
   // Ids gerados uma vez: os mesmos da prévia vão para o app ao confirmar.
   const previa = useMemo(() => previaLancamento(negocio, servicos, dados, uid), [negocio, servicos, dados]);
@@ -408,7 +462,9 @@ export function FolhaAssistente({ dados, negocio, servicos, simples, onConfirmar
     dados.diasPorMes !== null || dados.horasPorDia !== null || dados.proLabore !== null || dados.regime !== null || dados.dasMei !== null;
 
   const lancar = async () => {
+    if (!ciente) return;
     setEtapa("lancando");
+    if (!avisoJaVisto) guardarAvisoAssistenteVisto();
     await onConfirmar(previa);
     setEtapa("pronto");
     setTimeout(() => fecharRef.current?.(), 1100);
@@ -418,7 +474,8 @@ export function FolhaAssistente({ dados, negocio, servicos, simples, onConfirmar
     <PainelFolha
       tituloId="folha-assistente-titulo"
       onFechar={onFechar}
-      dispensavel={etapa === "conferir"}
+      // pausada: o Aviso de Privacidade está aberto por cima; o Esc fecha só ele.
+      dispensavel={etapa === "conferir" && !pausada}
       rotuloFechar="Cancelar e fechar"
       cabecalho={
         <>
@@ -457,10 +514,15 @@ export function FolhaAssistente({ dados, negocio, servicos, simples, onConfirmar
             <button
               type="button"
               onClick={lancar}
-              disabled={etapa === "lancando"}
+              disabled={etapa === "lancando" || !ciente}
               aria-busy={etapa === "lancando"}
               className="btn-press rounded-xl px-4 py-2 text-xs font-semibold"
-              style={{ background: t.success, color: t.onSuccess, opacity: etapa === "lancando" ? 0.85 : 1 }}
+              style={{
+                background: ciente ? t.success : t.surfaceAlt,
+                color: ciente ? t.onSuccess : t.textMuted,
+                cursor: ciente ? "pointer" : "not-allowed",
+                opacity: etapa === "lancando" ? 0.85 : 1,
+              }}
             >
               {etapa === "lancando" ? "Lançando…" : "Lançar no app"}
             </button>
@@ -468,6 +530,11 @@ export function FolhaAssistente({ dados, negocio, servicos, simples, onConfirmar
         );
       }}
     >
+      {!avisoJaVisto && (
+        <div className="mb-4">
+          <AvisoPrivacidadeAssistente ciente={ciente} onCiente={setCiente} onLerAviso={onLerAviso} desativado={etapa !== "conferir"} />
+        </div>
+      )}
       {previa.mudancas.length > 0 && (
         <SecaoPrevia titulo="Contas fixas (Negócio)">
           {previa.mudancas.map((m) => (
