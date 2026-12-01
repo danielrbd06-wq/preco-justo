@@ -27,6 +27,7 @@ import {
   equivalenteEmValorCobrado,
   fmtPct,
   linhasPlanilhaObservatorio,
+  margemPorHora,
   mediana,
   montarDRE,
   montarDREMensal,
@@ -34,12 +35,14 @@ import {
   normalizarValorBR,
   parceiroValido,
   parcelaParceiro,
+  parteContasFixasCoberta,
   pisoDoServico,
   pontoEquilibrioSemanal,
   posicaoNaConcorrencia,
   precoUnitarioItem,
   receitaDoSalao,
   taxaEfetiva,
+  textoParteContasFixas,
   ultimoPrecoPorConcorrente,
   vinculoDe,
 } from "./calculos.js";
@@ -1081,5 +1084,69 @@ describe("fórmulas conferidas uma a uma (Bloco 19)", () => {
     );
     const insumo = { id: "g", valorCompra: 80, duracaoValor: 0, duracaoUnidade: "dias" };
     expect(custoMensalInsumoCompartilhado(insumo, 26)).toBe(0);
+  });
+});
+
+describe("cartões de serviço: parte das contas fixas e margem por hora (Issues #84 e #89)", () => {
+  const nd = computeNegocioDerivado(negocioExemplo());
+  const sc = comCalc(servicosExemplo(), nd).filter((s) => s.calc.status === "ok");
+
+  it("parte das contas fixas = margem de contribuição × atendimentos ÷ custo fixo do mês", () => {
+    // Escova do exemplo atual do app: R$ 21,10 × 70 ÷ R$ 3.560 = 41,49%.
+    expect(parteContasFixasCoberta(21.1, 70, 3560)).toBeCloseTo((21.1 * 70 * 100) / 3560, 10);
+    expect(parteContasFixasCoberta(21.1, 70, 3560)).toBeCloseTo(41.49, 2);
+    for (const s of sc) {
+      const parte = parteContasFixasCoberta(s.calc.margemContribuicaoUnitaria, s.atendimentosMes, nd.custoFixoLiquido);
+      expect(parte).toBeCloseTo(((s.calc.margemContribuicaoUnitaria * N(s.atendimentosMes)) / nd.custoFixoLiquido) * 100, 10);
+      // É o volume planejado dividido pelo ponto de equilíbrio do serviço (que supõe que só ele pagaria tudo).
+      expect(parte).toBeCloseTo((N(s.atendimentosMes) / s.calc.pontoEquilibrioServico) * 100, 8);
+    }
+  });
+
+  it("somando os serviços, a parte coberta é a margem de contribuição total do DRE ÷ custo fixo", () => {
+    const dre = montarDRE(sc, nd);
+    const soma = sc.reduce(
+      (t, s) => t + parteContasFixasCoberta(s.calc.margemContribuicaoUnitaria, s.atendimentosMes, nd.custoFixoLiquido),
+      0,
+    );
+    expect(soma).toBeCloseTo((dre.margemContribuicaoTotal / dre.custosFixosLiquidos) * 100, 8);
+    // Mês positivo (resultado de R$ 258,37) ⇔ soma acima de 100%.
+    expect(dre.resultadoOperacional > 0).toBe(soma > 100);
+  });
+
+  it("sem custo fixo ou sem volume não há parte a mostrar; margem negativa dá parte negativa", () => {
+    expect(parteContasFixasCoberta(20, 10, 0)).toBeNull();
+    expect(parteContasFixasCoberta(20, 10, -100)).toBeNull();
+    expect(parteContasFixasCoberta(20, 0, 1000)).toBeNull();
+    expect(parteContasFixasCoberta(20, -5, 1000)).toBeNull();
+    expect(parteContasFixasCoberta(20, "", 1000)).toBeNull();
+    expect(parteContasFixasCoberta(-5, 10, 1000)).toBeCloseTo(-5, 10);
+    expect(parteContasFixasCoberta(0, 10, 1000)).toBe(0);
+  });
+
+  it("frase do cartão para cada caso", () => {
+    expect(textoParteContasFixas(41.49, 70)).toBe("Paga 41,5% das contas fixas do mês");
+    expect(textoParteContasFixas(0, 70)).toBe("Não ajuda a pagar as contas fixas: a margem está zerada ou negativa");
+    expect(textoParteContasFixas(-5, 70)).toBe("Não ajuda a pagar as contas fixas: a margem está zerada ou negativa");
+    expect(textoParteContasFixas(null, 70)).toBe("Sem contas fixas cadastradas no Negócio");
+    expect(textoParteContasFixas(null, 0)).toBe("Informe quantos faz por mês para ver quanto das contas fixas ele paga");
+    expect(textoParteContasFixas(null, "")).toBe("Informe quantos faz por mês para ver quanto das contas fixas ele paga");
+  });
+
+  it("margem por hora = margem de contribuição ÷ horas do atendimento", () => {
+    // Exemplo atual do app: coloração R$ 42,58 em 1,5 h; progressiva R$ 75,45 em 3 h; escova R$ 21,10 em 1 h.
+    expect(margemPorHora(42.58, 1.5)).toBeCloseTo(28.39, 2);
+    expect(margemPorHora(75.45, 3)).toBeCloseTo(25.15, 2);
+    expect(margemPorHora(21.1, 1)).toBeCloseTo(21.1, 10);
+    for (const s of sc) {
+      expect(margemPorHora(s.calc.margemContribuicaoUnitaria, s.horasPorAtendimento)).toBeCloseTo(
+        s.calc.margemContribuicaoUnitaria / N(s.horasPorAtendimento),
+        10,
+      );
+    }
+    expect(margemPorHora(30, 0)).toBeNull();
+    expect(margemPorHora(30, -1)).toBeNull();
+    expect(margemPorHora(30, "")).toBeNull();
+    expect(margemPorHora(-6, 2)).toBeCloseTo(-3, 10);
   });
 });

@@ -29,8 +29,9 @@ import {
   linhasPlanilhaObservatorio,
   montarDRE,
   N,
-  pontoEquilibrioSemanal,
+  parteContasFixasCoberta,
   taxaEfetiva,
+  textoParteContasFixas,
 } from "../../calculos.js";
 import { CaixaSemaforo, Girando, SkeletonCard, useAcaoComProgresso, useToast } from "../../componentes/base.jsx";
 import { FaqLinkContext, useBalaoAncorado } from "../../componentes/campos.jsx";
@@ -420,7 +421,16 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
           <p className="text-[11px]" style={{ color: t.textMuted }}>
             Recalculado com as configurações atuais do Negócio — mude um custo fixo ou o regime tributário e tudo aqui se atualiza sozinho.
           </p>
-          {simples ? <ResumoSimples dre={dre} pontoEquilibrioMes={peContabilRS} proLabore={N(nd.proLabore)} /> : <DRECard dre={dre} />}
+          {simples ? (
+            <ResumoSimples
+              dre={dre}
+              pontoEquilibrioMes={peContabilRS}
+              atendimentosEquilibrio={pontoEquilibrioMix}
+              proLabore={N(nd.proLabore)}
+            />
+          ) : (
+            <DRECard dre={dre} />
+          )}
 
           {dre.qtdInvalidos > 0 && (
             <div className="pop-in flex gap-2 items-start rounded-xl p-3 text-sm" style={{ background: t.dangerSoft, color: t.danger }}>
@@ -593,7 +603,7 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
 
         <div className="grid sm:grid-cols-2 gap-4 no-print">
           {servicosCalc.map((s) => (
-            <CardServicoPainel key={s.id} s={s} onEditar={onEditarServico} onExcluir={remover} diasMesNegocio={nd.diasMes} />
+            <CardServicoPainel key={s.id} s={s} onEditar={onEditarServico} onExcluir={remover} custoFixoMes={nd.custoFixoLiquido} />
           ))}
         </div>
       </div>
@@ -602,8 +612,10 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
   );
 }
 
-function CardServicoPainel({ s, onEditar, onExcluir, diasMesNegocio }) {
+function CardServicoPainel({ s, onEditar, onExcluir, custoFixoMes }) {
   const t = useT();
+  const parteFixas =
+    s.calc.status === "ok" ? parteContasFixasCoberta(s.calc.margemContribuicaoUnitaria, s.atendimentosMes, custoFixoMes) : null;
   const [expandido, setExpandido] = useState(false);
   const ok = s.calc.status === "ok";
   const baseline = s.precoConfirmado ?? (ok ? s.calc.preco : null);
@@ -661,12 +673,10 @@ function CardServicoPainel({ s, onEditar, onExcluir, diasMesNegocio }) {
               <span>·</span>
               <span>{s.atendimentosMes} atend./mês</span>
             </div>
-            {Number.isFinite(s.calc.pontoEquilibrioServico) && (
-              <p className="text-[11px] mt-1" style={{ color: t.primaryText }}>
-                equilíbrio: {Math.ceil(s.calc.pontoEquilibrioServico)}/mês ·{" "}
-                {Math.ceil(pontoEquilibrioSemanal(s.calc.pontoEquilibrioServico, diasMesNegocio))}/semana
-              </p>
-            )}
+            {/* Issue #84: parte das contas fixas no lugar do equilíbrio "se fosse o único serviço". */}
+            <p className="text-[11px] mt-1" style={{ color: parteFixas !== null && parteFixas <= 0 ? t.danger : t.primaryText }}>
+              {textoParteContasFixas(parteFixas, s.atendimentosMes)}
+            </p>
           </>
         ) : (
           <p className="text-xs mt-1.5" style={{ color: t.danger }}>

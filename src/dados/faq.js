@@ -244,6 +244,14 @@ export const FAQ_DADOS = [
           },
           {
             tipo: "texto",
+            texto: `Por isso os cartões de serviço mostram a margem por hora: a margem de contribuição de um atendimento dividida pelas horas que ele ocupa. Para decidir o que divulgar ou encaixar num horário vago, ela vale mais que o preço por hora, porque desconta o que vai para material, comissão, taxa e imposto.`,
+          },
+          {
+            tipo: "exemplo",
+            texto: `No exemplo do Salão da Maria: a coloração deixa R$ 28,39 por hora (R$ 42,58 em 1h30), a progressiva R$ 25,15 (R$ 75,45 em 3 horas) e a escova R$ 21,10 (em 1 hora). Pelo preço por hora, a coloração parecia valer quase 60% mais que a escova; pela margem, a diferença é de 35%.`,
+          },
+          {
+            tipo: "texto",
             texto: `É por isso que o custo fixo rateado é distribuído por tempo, e não igualmente entre todos os serviços: um serviço rápido e um longo consomem quantidades muito diferentes do recurso mais limitado, mesmo usando quantidade parecida de produto.`,
           },
           {
@@ -373,6 +381,14 @@ export const FAQ_DADOS = [
           {
             tipo: "texto",
             texto: `Por que os três importam juntos: é possível estar acima do ponto de equilíbrio financeiro (o caixa fecha) e ainda assim abaixo do contábil ou do econômico — ou seja, o negócio "sobrevive" no curto prazo, mas está descapitalizando o dono ou deixando de gerar o retorno que justificaria o risco do negócio.`,
+          },
+          {
+            tipo: "texto",
+            texto: `Nos cartões de cada serviço, o app mostra outra coisa: quanto das contas fixas do mês aquele serviço paga com o volume que você planejou (margem de contribuição × atendimentos ÷ contas fixas). Somando os serviços, passar de 100% quer dizer que o mês se paga. Já o número "se fosse o único serviço" supõe que só ele pagaria todas as contas fixas, inclusive o seu pró-labore. Por isso costuma ser bem maior que o volume planejado, e isso não quer dizer que o serviço dá prejuízo.`,
+          },
+          {
+            tipo: "exemplo",
+            texto: `No exemplo do Salão da Maria, com R$ 3.560 de contas fixas: a escova paga 41,5% (R$ 21,10 × 70 ÷ 3.560), a coloração 35,9% e a progressiva 31,8%. Somando, 109,2%: as contas fecham e sobra. Sozinha, a escova precisaria de 169 atendimentos por mês para pagar tudo.`,
           },
           {
             tipo: "texto",

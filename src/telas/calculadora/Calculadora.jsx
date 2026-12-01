@@ -603,6 +603,7 @@ export function Calculadora({
         onAceitarNovoPreco={aceitarNovoPreco}
         onNovo={abrirNovo}
         diasMesNegocio={nd?.diasMes}
+        custoFixoMes={nd?.custoFixoLiquido}
       />
       {!mostrarFormulario && <MontadorPacote servicosCalc={servicosCalc} onMontar={montarPacote} nd={nd} />}
 
@@ -846,7 +847,12 @@ export function Calculadora({
 
             {modo === "descobrir" ? (
               <>
-                <ResultadoCard resultado={resultadoA} diasMesNegocio={nd?.diasMes} />
+                <ResultadoCard
+                  resultado={resultadoA}
+                  diasMesNegocio={nd?.diasMes}
+                  atendimentosMes={atendimentosMes}
+                  custoFixoMes={nd?.custoFixoLiquido}
+                />
                 {resultadoA.status === "ok" && (
                   <DecomposicaoCard
                     materiais={resultadoA.totalVariaveis}
@@ -859,7 +865,13 @@ export function Calculadora({
               </>
             ) : (
               <>
-                <ResultadoReversoCard r={resultadoB} margemMetaPct={margemPct} horas={horasAtendimento} diasMesNegocio={nd?.diasMes} />
+                <ResultadoReversoCard
+                  r={resultadoB}
+                  margemMetaPct={margemPct}
+                  horas={horasAtendimento}
+                  atendimentosMes={atendimentosMes}
+                  custoFixoMes={nd?.custoFixoLiquido}
+                />
                 {resultadoB.status === "ok" && (
                   <DecomposicaoCard
                     materiais={resultadoB.totalVariaveis}
@@ -1202,7 +1214,12 @@ export function Calculadora({
               )}
               {modo === "descobrir" ? (
                 <>
-                  <ResultadoCard resultado={resultadoA} diasMesNegocio={nd?.diasMes} />
+                  <ResultadoCard
+                    resultado={resultadoA}
+                    diasMesNegocio={nd?.diasMes}
+                    atendimentosMes={atendimentosMes}
+                    custoFixoMes={nd?.custoFixoLiquido}
+                  />
                   {resultadoA.status === "ok" && (
                     <DecomposicaoCard
                       materiais={resultadoA.totalVariaveis}
@@ -1215,7 +1232,13 @@ export function Calculadora({
                 </>
               ) : (
                 <>
-                  <ResultadoReversoCard r={resultadoB} margemMetaPct={margemPct} horas={horasAtendimento} diasMesNegocio={nd?.diasMes} />
+                  <ResultadoReversoCard
+                    r={resultadoB}
+                    margemMetaPct={margemPct}
+                    horas={horasAtendimento}
+                    atendimentosMes={atendimentosMes}
+                    custoFixoMes={nd?.custoFixoLiquido}
+                  />
                   {resultadoB.status === "ok" && (
                     <DecomposicaoCard
                       materiais={resultadoB.totalVariaveis}

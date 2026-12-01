@@ -590,6 +590,37 @@ export function montarDRE(servicosCalc, nd) {
   };
 }
 
+/* Issue #84: parte das contas fixas do mês que um serviço paga com o volume          */
+/* planejado = margem de contribuição × atendimentos ÷ custo fixo do mês, em %.       */
+/* Somando todos os serviços, passar de 100% quer dizer que o mês se paga. Responde   */
+/* melhor que o ponto de equilíbrio por serviço, que supõe que só ele pagaria tudo.   */
+/* null quando não há custo fixo ou volume; negativo quando a margem é negativa.      */
+export function parteContasFixasCoberta(margemContribuicaoUnitaria, atendimentosMes, custoFixoMes) {
+  const custoFixo = N(custoFixoMes);
+  const atendimentos = N(atendimentosMes);
+  if (custoFixo <= 0 || atendimentos <= 0) return null;
+  return ((N(margemContribuicaoUnitaria) * atendimentos) / custoFixo) * 100;
+}
+
+/* Frase do cartão de serviço (Calculadora e Painel) para a parte acima.            */
+export function textoParteContasFixas(parte, atendimentosMes) {
+  if (parte === null) {
+    return N(atendimentosMes) > 0
+      ? "Sem contas fixas cadastradas no Negócio"
+      : "Informe quantos faz por mês para ver quanto das contas fixas ele paga";
+  }
+  if (parte <= 0) return "Não ajuda a pagar as contas fixas: a margem está zerada ou negativa";
+  return `Paga ${fmtPct(parte)} das contas fixas do mês`;
+}
+
+/* Issue #89: margem de contribuição por hora de atendimento. No salão, o recurso    */
+/* escasso é a hora de cadeira: entre dois serviços, rende mais o que deixa mais     */
+/* margem por hora, não o que tem o maior preço por hora. null sem duração.          */
+export function margemPorHora(margemContribuicaoUnitaria, horasPorAtendimento) {
+  const horas = N(horasPorAtendimento);
+  return horas > 0 ? N(margemContribuicaoUnitaria) / horas : null;
+}
+
 /* Indicadores gerenciais do Painel: ponto de equilíbrio pelo mix (MCP), os três     */
 /* pontos de equilíbrio em R$, margem de segurança e GAO. Funções puras, testadas.  */
 export function calcularIndicadoresGerenciais(servicosValidos, dre, nd, negocio) {

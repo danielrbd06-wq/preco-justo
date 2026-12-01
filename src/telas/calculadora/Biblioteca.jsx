@@ -1,19 +1,31 @@
 /* Calculadora: serviços salvos, comparativo de preço e montador de pacote. */
 import { Calculator, ChevronDown, Pencil, Plus, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
-import { calcularPrecoMinimoPacote, fmtBRL, fmtPct, N, pontoEquilibrioSemanal } from "../../calculos.js";
+import {
+  calcularPrecoMinimoPacote,
+  fmtBRL,
+  fmtPct,
+  margemPorHora,
+  N,
+  parteContasFixasCoberta,
+  pontoEquilibrioSemanal,
+  textoParteContasFixas,
+} from "../../calculos.js";
 import { Ajuda, CAMPO } from "../../componentes/campos.jsx";
 import { GraficoRoscaPreco } from "../../componentes/GraficoRoscaPreco.jsx";
 import { useT } from "../../tema.js";
 
 /* Card compacto de um serviço salvo, na biblioteca "Meus serviços".      */
-function ServicoCard({ s, onEditar, onExcluir, onAceitarNovoPreco, diasMesNegocio }) {
+function ServicoCard({ s, onEditar, onExcluir, onAceitarNovoPreco, diasMesNegocio, custoFixoMes }) {
   const t = useT();
   const [confirmando, setConfirmando] = useState(false);
   const [expandido, setExpandido] = useState(false);
   const ok = s.calc.status === "ok";
   const statusCor = !ok ? t.danger : N(s.margemPct) < 15 ? t.warning : t.success;
-  const rHora = ok && N(s.horasPorAtendimento) > 0 ? s.calc.preco / N(s.horasPorAtendimento) : null;
+  // Issue #89: margem de contribuição por hora, no lugar do preço por hora.
+  const mHora = ok ? margemPorHora(s.calc.margemContribuicaoUnitaria, s.horasPorAtendimento) : null;
+  // Issue #84: quanto das contas fixas do mês este serviço paga com o volume planejado.
+  const parteFixas = ok ? parteContasFixasCoberta(s.calc.margemContribuicaoUnitaria, s.atendimentosMes, custoFixoMes) : null;
   const peMensal = ok && Number.isFinite(s.calc.pontoEquilibrioServico) ? Math.ceil(s.calc.pontoEquilibrioServico) : null;
   const peSemanal = peMensal !== null ? Math.ceil(pontoEquilibrioSemanal(s.calc.pontoEquilibrioServico, diasMesNegocio)) : null;
   // "precoConfirmado" é só um retrato pra detectar mudança e avisar — nunca usado em nenhum cálculo real.
@@ -96,16 +108,19 @@ function ServicoCard({ s, onEditar, onExcluir, onAceitarNovoPreco, diasMesNegoci
               </div>
               <div>
                 <p className="text-[10px]" style={{ color: t.textMuted }}>
-                  R$/hora
+                  Margem/hora
                 </p>
                 <p className="font-num text-sm font-medium" style={{ color: t.text }}>
-                  {rHora !== null ? fmtBRL(rHora) : "—"}
+                  {mHora !== null ? fmtBRL(mHora) : "—"}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1 mt-2 text-[11px]" style={{ color: t.primaryText }}>
-              <TrendingUp size={11} />
-              <span>Ponto de equilíbrio: {peMensal !== null ? `${peMensal}/mês · ${peSemanal}/semana` : "—"}</span>
+            <div
+              className="flex items-start gap-1 mt-2 text-[11px]"
+              style={{ color: parteFixas !== null && parteFixas <= 0 ? t.danger : t.primaryText }}
+            >
+              <TrendingUp size={11} className="shrink-0 mt-0.5" />
+              <span>{textoParteContasFixas(parteFixas, s.atendimentosMes)}</span>
             </div>
             <p className="text-[11px] mt-1" style={{ color: t.textMuted }}>
               {s.horasPorAtendimento}h/atend. · editado em {new Date(s.editadoEm || s.criadoEm).toLocaleDateString("pt-BR")}
@@ -125,6 +140,12 @@ function ServicoCard({ s, onEditar, onExcluir, onAceitarNovoPreco, diasMesNegoci
             <div className="mt-3">
               <ComparativoPacote somaSeparado={s.precoSeparadoReferencia} precoPacote={s.calc.preco} />
             </div>
+          )}
+          {ok && peMensal !== null && (
+            <p className="text-[11px] mt-3" style={{ color: t.textMuted }}>
+              Se fosse o único serviço, precisaria de {peMensal} atendimentos por mês ({peSemanal} por semana) para pagar sozinho todas as
+              contas fixas.
+            </p>
           )}
           <p className="text-xs font-semibold mt-3 mb-2" style={{ color: t.text }}>
             Decomposição do preço
@@ -226,17 +247,17 @@ function ServicoCard({ s, onEditar, onExcluir, onAceitarNovoPreco, diasMesNegoci
 }
 
 /* Ordenações da biblioteca de serviços (fixas: não dependem do componente). */
-const rHoraDe = (s) => (s.calc.status === "ok" && N(s.horasPorAtendimento) > 0 ? s.calc.preco / N(s.horasPorAtendimento) : -1);
+const mHoraDe = (s) => (s.calc.status === "ok" ? (margemPorHora(s.calc.margemContribuicaoUnitaria, s.horasPorAtendimento) ?? -1) : -1);
 const COMPARADORES_SERVICO = {
   nome: (a, b) => a.nome.localeCompare(b.nome, "pt-BR"),
   preco: (a, b) => (b.calc.status === "ok" ? b.calc.preco : -1) - (a.calc.status === "ok" ? a.calc.preco : -1),
   margem: (a, b) =>
     (b.calc.status === "ok" ? b.calc.margemContribuicaoUnitaria : -1) - (a.calc.status === "ok" ? a.calc.margemContribuicaoUnitaria : -1),
-  rhora: (a, b) => rHoraDe(b) - rHoraDe(a),
+  mhora: (a, b) => mHoraDe(b) - mHoraDe(a),
 };
 
 /* Biblioteca "Meus serviços": busca, ordenação e a lista de cards.        */
-export function BibliotecaServicos({ servicosCalc, onEditar, onExcluir, onAceitarNovoPreco, onNovo, diasMesNegocio }) {
+export function BibliotecaServicos({ servicosCalc, onEditar, onExcluir, onAceitarNovoPreco, onNovo, diasMesNegocio, custoFixoMes }) {
   const t = useT();
   const [busca, setBusca] = useState("");
   const [ordenacao, setOrdenacao] = useState("nome");
@@ -303,7 +324,7 @@ export function BibliotecaServicos({ servicosCalc, onEditar, onExcluir, onAceita
           <option value="nome">Nome</option>
           <option value="preco">Preço</option>
           <option value="margem">Margem</option>
-          <option value="rhora">R$/hora</option>
+          <option value="mhora">Margem/hora</option>
         </select>
       </div>
 
@@ -316,6 +337,7 @@ export function BibliotecaServicos({ servicosCalc, onEditar, onExcluir, onAceita
             onExcluir={onExcluir}
             onAceitarNovoPreco={onAceitarNovoPreco}
             diasMesNegocio={diasMesNegocio}
+            custoFixoMes={custoFixoMes}
           />
         ))}
         {lista.length === 0 && (
