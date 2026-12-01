@@ -212,7 +212,8 @@ describe("aplicação no app (Bloco 24)", () => {
   });
 
   it("serviço novo usa os padrões da Calculadora (margem 20%, sem comissão nem taxa própria)", () => {
-    const { negocio } = gerarDadosExemplo();
+    // Sem equipe cadastrada: não há comissão média para adotar.
+    const negocio = { ...gerarDadosExemplo().negocio, profissionais: [] };
     const nd = computeNegocioDerivado(negocio);
     const d = limparDadosIA({
       servicos: [{ nome: "Hidratação", horas: 0.75, atendimentosMes: 40, materiais: [{ nome: "Máscara", valor: 9 }] }],
@@ -230,6 +231,19 @@ describe("aplicação no app (Bloco 24)", () => {
     // pela definição do markup divisor: (materiais + horas × custo fixo por hora) ÷ (1 − imposto − margem)
     expect(s.calc.preco).toBeCloseTo((9 + 0.75 * nd.custoFixoPorHora) / (1 - (nd.impostoPct + 20) / 100), 8);
     expect(s.calc.preco).toBeCloseTo(calcularServico(s.registro, nd).preco, 10);
+  });
+
+  it("com a equipe do exemplo (Issue #86), serviço novo adota a comissão média da equipe, de 30%", () => {
+    const { negocio } = gerarDadosExemplo();
+    const nd = computeNegocioDerivado(negocio);
+    expect(nd.comissaoEquipe.pct).toBeCloseTo(30, 10);
+    const d = limparDadosIA({
+      servicos: [{ nome: "Hidratação", horas: 0.75, atendimentosMes: 40, materiais: [{ nome: "Máscara", valor: 9 }] }],
+    });
+    const [s] = previaLancamento(negocio, [], d, id).servicos;
+    expect(s.registro).toMatchObject({ comissaoModo: "equipe", margemPct: 20, taxaCartaoPct: 0 });
+    // (materiais + horas × custo fixo por hora) ÷ (1 − imposto − comissão da equipe − margem)
+    expect(s.calc.preco).toBeCloseTo((9 + 0.75 * nd.custoFixoPorHora) / (1 - (nd.impostoPct + 30 + 20) / 100), 8);
   });
 
   it("preço que ela já cobra vira serviço no modo 'Já tenho um preço'; sem volume, a prévia avisa", () => {

@@ -8,7 +8,7 @@ export const NEGOCIO_PADRAO = {
     { id: uid(), nome: "Contador", valor: "", semCaixa: false },
     { id: uid(), nome: "Manutenção de equipamentos", valor: "", semCaixa: false },
     { id: uid(), nome: "Marketing e redes sociais", valor: "", semCaixa: false },
-    { id: uid(), nome: "Depreciação de equipamentos (cadeiras, secadores etc.)", valor: "", semCaixa: true },
+    { id: uid(), nome: "Depreciação de equipamentos e móveis", valor: "", semCaixa: true },
   ],
   insumosCompartilhados: [],
   profissionais: [],
@@ -67,6 +67,15 @@ export function gerarDadosExemplo() {
       { id: uid(), nome: "Manutenção de equipamentos", valor: "", semCaixa: false },
       { id: uid(), nome: "Marketing e redes sociais", valor: "", semCaixa: false },
       { id: uid(), nome: "Depreciação de equipamentos (cadeiras, secadores etc.)", valor: "", semCaixa: true },
+    ],
+    // Issue #86: as duas profissionais que a capacidade (2 × 8 h × 26 dias) e a
+    // comissão de 30% dos serviços já supõem. A Maria é a dona e cuida da gestão
+    // (pró-labore); os atendimentos do mês (115) ficam divididos entre as duas.
+    // Com as duas a 30%, a comissão média da equipe também é 30%, e os serviços,
+    // que usam a comissão própria, não mudam de preço.
+    profissionais: [
+      { id: uid(), nome: "Ana (exemplo)", ativo: true, vinculo: "comissao", comissaoPct: "30", atendimentosMes: "58" },
+      { id: uid(), nome: "Bia (exemplo)", ativo: true, vinculo: "comissao", comissaoPct: "30", atendimentosMes: "57" },
     ],
     diasMes: "26",
     horasDia: "8",

@@ -284,7 +284,7 @@ export default function Faq({ alvo, aceite, onAbrirDocumento } = {}) {
 
       <CartaoPrivacidade aceite={aceite} onAbrirDocumento={onAbrirDocumento} />
 
-      <p className="text-[11px] text-center pt-2" style={{ color: t.textMuted }}>
+      <p className="text-xs text-center pt-2" style={{ color: t.textMuted }}>
         {totalPerguntas} perguntas · baseado em princípios de contabilidade gerencial consolidados e na legislação vigente do Simples
         Nacional (LC 123/2006).
       </p>

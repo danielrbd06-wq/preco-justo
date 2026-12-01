@@ -105,6 +105,7 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 | 28 | `/?novo` pergunta antes de apagar: com dados de um negócio no aparelho, a folha "Começar do zero?" oferece manter, apagar ou baixar uma cópia antes; `/?novo=demo` apaga sem perguntar, para os celulares de demonstração (Issue #80) | ✅ Implementado (`docs/issue-80-issue-e-pr.md`) |
 | 29 | Assistente do Telegram nos textos legais (v0.3): Termos item 4, novo item 4 do Aviso (Telegram, Vercel e Google, faixa gratuita), aviso de privacidade obrigatório no primeiro lançamento vindo do robô (Issue #82) | ✅ Implementado (`docs/issue-82-issue-e-pr.md`) |
 | 30 | Cartões de serviço: "Paga X% das contas fixas do mês" (`parteContasFixasCoberta`) no lugar do equilíbrio por serviço, que vira "se fosse o único serviço" no detalhe; "Margem/hora" (`margemPorHora`) no lugar de "R$/hora"; equilíbrio do mix em atendimentos no Painel simples (Issues #84 e #89) | ✅ Implementado (`docs/issue-84-89-issue-e-pr.md`) |
+| 31 | Exemplo com a equipe (Ana e Bia, 30%, 115 atendimentos), título, descrição e prévia do link (Open Graph, `public/og-preco-justo.jpg`), plural de "profissionais", busca "Buscar serviço", depreciação genérica para quem começa do zero e FAQ em 12 px (Issues #86, #92 e #94) | ✅ Implementado (`docs/issue-86-92-94-issue-e-pr.md`) |
 
 ### Esteira de qualidade (Bloco 8) — vale para toda mudança
 - **Toda conta nova ou alterada vai para `src/calculos.js`, com teste em `src/calculos.test.js`.** Os valores esperados devem ser conferidos à mão e explicados no teste. Caminhos de dado faltando ou zerado também ganham teste (bloco "casos-limite"). Piso de cobertura de `calculos.js`, `copiaSeguranca.js` e `termos.js` (Bloco 15): **95% das linhas, 90% das funções e 85% dos ramos**; abaixo disso, a verificação falha.
@@ -121,6 +122,7 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 - **Não volte a juntar tudo no `App.jsx`.** Código de uma aba vai no arquivo dela, em `src/telas/`. Peça que passa a ser usada por uma segunda tela sobe para `src/componentes/` (procure lá antes de criar uma nova). Contas continuam em `src/calculos.js`; dados fixos, em `src/dados/`.
 - Arquivo de tela passou de ~1.500 linhas? Divida pelas seções da tela, como em `telas/painel/`.
 - Sem importação circular: tela importa de `componentes/`, `dados/` e da base; `componentes/` não importa de `telas/`.
+- Imagem nova em `public/` que não precise funcionar offline (como a prévia do link) fica fora do cache: o `globPatterns` do PWA não inclui `png`/`jpg`.
 - Aba nova entra em `CARREGAR_ABA` (sob demanda), a não ser que seja a primeira tela. Biblioteca grande nova só dentro de arquivo carregado sob demanda; o orçamento de 150 KB da primeira tela acusa no CI se escapar.
 - `tests/e2e/sob-demanda.spec.js` confere que a primeira tela não baixa gráficos nem as abas não escolhidas.
 - A cada bloco, `VERSAO_APP` sobe em `src/versao.js`.
