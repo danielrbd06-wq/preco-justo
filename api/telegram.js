@@ -33,11 +33,12 @@ const BOAS_VINDAS = [
   "Me mande um áudio, uma foto ou uma mensagem, por exemplo:",
   "• \"Pago 900 de aluguel, 150 de luz e 180 de contador. Trabalho 6 dias por semana, 8 horas, e quero tirar 2 mil por mês.\"",
   "• \"A escova leva 1 hora, gasto 9 e 50 de produto e faço umas 70 por mês.\"",
-  "• A foto da nota da compra de produtos.",
+  // Issue #104: a nota pode trazer nome, CPF e endereço de quem comprou.
+  "• A foto da nota da compra de produtos, com o nome, o CPF e o endereço de quem comprou cobertos.",
   "",
   "Eu respondo com um botão que lança tudo no app. Nada fica guardado aqui: os dados vão para o seu celular.",
   "",
-  "Atenção: nesta fase de teste, a IA usada é a gratuita do Google, que pode ler o conteúdo. Use só dados de exemplo e não mande nomes, telefones ou documentos pessoais.",
+  "Atenção: nesta fase de teste, a IA usada é a gratuita do Google, que pode ler o conteúdo. Use só dados de exemplo. Não mande nomes ou telefones de clientes, CPF, comprovantes de pagamento nem documentos com dados pessoais.",
 ].join("\n");
 
 const PROMPT = `Você ajuda profissionais da beleza (cabeleireira, barbearia, manicure, estética) a preencher um app de preços.

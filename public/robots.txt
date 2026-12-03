@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://precojustofinal.vercel.app/sitemap.xml

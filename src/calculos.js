@@ -175,6 +175,41 @@ export function taxaEfetiva(servico, nd) {
   return N(servico?.taxaCartaoPct);
 }
 
+/* Issue #103: teto anual de receita bruta do MEI (LC 123/2006, art. 18-A, §1º), com a  */
+/* Lei Complementar nº 238, de 21/10/2026: R$ 81.000 até 2026; R$ 110.000 em 2027      */
+/* (regra transitória, art. 2º); R$ 140.000 a partir de 2028 (condicionado à previsão  */
+/* orçamentária prevista na lei). Quando a lei mudar, atualize só esta tabela.          */
+export const TETOS_MEI = [
+  { ateAno: 2026, anual: 81000 },
+  { ateAno: 2027, anual: 110000 },
+  { ateAno: Number.POSITIVE_INFINITY, anual: 140000 },
+];
+// Aviso amarelo a partir desta parte do teto (sugestão da revisão externa de 02/12/2026).
+const MEI_ATENCAO_PCT = 80;
+
+export const tetoMei = (ano) => TETOS_MEI.find((t) => ano <= t.ateAno).anual;
+
+/* Faturamento planejado do mês × 12 contra o teto do ano. "atencao" a partir de 80%  */
+/* (inclusive), "acima" só quando passa do teto; exatamente no teto ainda cabe.        */
+/* Comparação em inteiros de centavos × % para não errar na fronteira por arredondamento. */
+export function situacaoTetoMei(faturamentoMes, ano) {
+  const teto = tetoMei(ano);
+  const faturamentoAnual = Math.max(0, N(faturamentoMes)) * 12;
+  const tetoProximo = tetoMei(ano + 1);
+  const nivel =
+    faturamentoAnual > teto ? "acima" : Math.round(faturamentoAnual * 100) * 100 >= teto * 100 * MEI_ATENCAO_PCT ? "atencao" : "ok";
+  return {
+    ano,
+    teto,
+    mediaMensal: teto / 12,
+    faturamentoAnual,
+    pct: (faturamentoAnual / teto) * 100,
+    nivel,
+    tetoProximoAno: tetoProximo !== teto ? tetoProximo : null,
+    acimaProximoAno: faturamentoAnual > tetoProximo,
+  };
+}
+
 /* Issue #81: teto do "tempo em que não dá para atender". Acima disso a capacidade  */
 /* prática quase some e o custo por hora explode; 90% já é um caso extremo.          */
 export const TEMPO_NAO_PRODUTIVO_MAX_PCT = 90;

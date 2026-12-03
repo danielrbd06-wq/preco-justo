@@ -34,6 +34,7 @@ import {
   parceiroValido,
   precoUnitarioItem,
   TEMPO_NAO_PRODUTIVO_MAX_PCT,
+  tetoMei,
   VINCULOS_PROFISSIONAL,
   vinculoDe,
 } from "../../calculos.js";
@@ -1161,6 +1162,8 @@ export function Negocio({ negocio, onSalvar, servicos, onCarregarExemplo }) {
               <CampoMoeda value={n.meiDas} onChange={(v) => setN({ ...n, meiDas: v })} />
             </Campo>
           )}
+          {/* Issue #103: teto do MEI do ano, com a mudança da LC 238/2026. */}
+          {n.regime === "mei" && <InfoTetoMei ano={new Date().getFullYear()} />}
 
           {n.regime === "simples" && (
             <div className="space-y-3">
@@ -1484,6 +1487,32 @@ function ItemInsumoCompartilhado({ item, onChange, onRemove }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/* Issue #103: teto do MEI do ano e do próximo, quando muda (LC 238/2026). O aviso com o */
+/* faturamento planejado fica no Painel, que conhece os serviços.                        */
+function InfoTetoMei({ ano }) {
+  const t = useT();
+  const teto = tetoMei(ano);
+  const proximo = tetoMei(ano + 1);
+  return (
+    <div className="flex gap-2 items-start rounded-xl p-3 mt-3 text-xs" style={{ background: t.surfaceAlt, color: t.textMuted }}>
+      <Info size={14} className="mt-0.5 shrink-0" />
+      <span>
+        Teto do MEI em {ano}: <span className="font-num font-medium">{fmtBRL(teto)}</span> por ano, média de{" "}
+        <span className="font-num">{fmtBRL(teto / 12)}</span> por mês.
+        {proximo !== teto && (
+          <>
+            {" "}
+            Em {ano + 1}, <span className="font-num font-medium">{fmtBRL(proximo)}</span> (Lei Complementar nº 238/2026).
+          </>
+        )}{" "}
+        Quem abre o MEI no meio do ano tem teto proporcional aos meses de atividade. O Painel avisa quando o faturamento planejado chegar
+        perto.
+        <Ajuda faq="teto-mei" texto="Serviços, venda de produtos e aluguel de cadeira contam para o teto." />
+      </span>
     </div>
   );
 }

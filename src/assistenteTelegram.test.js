@@ -243,6 +243,15 @@ describe("robô do Telegram (Bloco 24)", () => {
     expect(chamadas.some((c) => c.url.endsWith("/deleteMessages"))).toBe(false);
   });
 
+  it("/start: o exemplo da nota pede para cobrir os dados pessoais, e o aviso cita clientes, CPF e comprovantes (Issue #104)", async () => {
+    await handler(post({ text: "/start" }), resFalso());
+    const texto = enviadas()[0].text;
+    const linhaNota = texto.split("\n").find((l) => l.includes("nota"));
+    expect(linhaNota).toMatch(/nome, o CPF e o endereço de quem comprou cobertos/);
+    expect(texto).toMatch(/clientes/);
+    expect(texto).toMatch(/CPF, comprovantes de pagamento nem documentos com dados pessoais/);
+  });
+
   it("/start novo apaga a conversa anterior e depois manda as boas-vindas (Issue #74)", async () => {
     await handler(post({ message_id: 150, text: "/start novo" }), resFalso());
     const metodos = chamadas.map((c) => c.url.split("/").pop());
