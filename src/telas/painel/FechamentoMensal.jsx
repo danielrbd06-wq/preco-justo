@@ -12,16 +12,41 @@ import {
   parceiroValido,
   parcelaParceiro,
   taxaEfetiva,
+  vendaProdutosNoMes,
 } from "../../calculos.js";
 import { SkeletonBlock } from "../../componentes/base.jsx";
 import { CAMPO, Campo, CampoMoeda, CampoNumero } from "../../componentes/campos.jsx";
 import { AvisoRascunhoRecuperado, LembreteCopia, useRascunho } from "../../componentes/salvamento.jsx";
+import { lerMovimentosEstoque } from "../../produtosRevenda.js";
 import { useT } from "../../tema.js";
 import { DRECard } from "./DRECard.jsx";
 import { chaveMes, gerarFechamentoExemplo, labelMes, normalizarDetalheServico, proximosMesesLivres } from "./meses.js";
 
-function FormularioFechamento({ mes, nd, servicos, profissionais, registroExistente, onSalvar, onCancelar }) {
+function FormularioFechamento({ mes, nd, servicos, profissionais, produtos = [], registroExistente, onSalvar, onCancelar }) {
   const t = useT();
+  // Issue #114: unidades vendidas de cada produto no mês ({ id: quantidade }).
+  const [qtdProdutos, setQtdProdutos] = useState(() =>
+    Object.fromEntries(Object.values(registroExistente?.produtosVendidos || {}).map((i) => [i.produtoId, String(i.quantidade)])),
+  );
+  // Saídas registradas no Estoque neste mês: só uma sugestão (saída também pode ser uso ou perda).
+  const [saidasDoMes, setSaidasDoMes] = useState({});
+  useEffect(() => {
+    let vivo = true;
+    lerMovimentosEstoque()
+      .then((movs) => {
+        if (!vivo) return;
+        const porProduto = {};
+        for (const m of movs) {
+          if (m.tipo === "saida" && String(m.data || "").startsWith(mes))
+            porProduto[m.produtoId] = (porProduto[m.produtoId] || 0) + N(m.quantidade);
+        }
+        setSaidasDoMes(porProduto);
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [mes]);
   // Usados só no modo SEM detalhamento (entrada manual direta). No modo COM detalhamento,
   // faturamento e atendimentos totais passam a ser 100% calculados a partir das linhas por
   // serviço — não existe mais campo pra digitar os dois de novo e ter que conferir se bate.
@@ -72,6 +97,7 @@ function FormularioFechamento({ mes, nd, servicos, profissionais, registroExiste
       mostrarPorProfissional,
       divisaoProfissional,
       detalhe,
+      qtdProdutos,
     },
     {
       aoRecuperar: (d) => {
@@ -82,6 +108,7 @@ function FormularioFechamento({ mes, nd, servicos, profissionais, registroExiste
         setMostrarPorProfissional(!!d.mostrarPorProfissional);
         setDivisaoProfissional(d.divisaoProfissional || {});
         setDetalhe(d.detalhe || {});
+        setQtdProdutos(d.qtdProdutos || {});
         return true;
       },
     },
@@ -158,9 +185,30 @@ function FormularioFechamento({ mes, nd, servicos, profissionais, registroExiste
         : 0;
   const impostoEstimado = (faturamento - cotaParteSnapshot) * (nd.impostoPct / 100);
   const custosVariaveisUsados = custosVariaveisReais ?? 0;
+  // Issue #114: venda de produtos do mês. Produtos já excluídos do Estoque continuam no
+  // fechamento salvo como estavam.
+  const vendaProdutos = useMemo(() => {
+    const atual = vendaProdutosNoMes(produtos, qtdProdutos, nd);
+    const orfaos = Object.values(registroExistente?.produtosVendidos || {}).filter((i) => !produtos.some((p) => p.id === i.produtoId));
+    if (orfaos.length === 0) return { ...atual, orfaos: 0 };
+    const itens = [...atual.itens, ...orfaos];
+    const soma = (k) => itens.reduce((acc, i) => acc + N(i[k]), 0);
+    const receita = soma("receita");
+    const imposto = soma("imposto");
+    const cmv = soma("cmv");
+    const taxa = soma("taxa");
+    return { itens, receita, imposto, cmv, taxa, margemContribuicao: receita - imposto - cmv - taxa, orfaos: orfaos.length };
+  }, [produtos, qtdProdutos, nd, registroExistente]);
   const lucroLiquidoCalculado =
-    faturamento - cotaParteSnapshot - custosVariaveisUsados - custosFixosSnapshot + aluguelRecebidoSnapshot - impostoEstimado;
-  const margemLiquidaPctCalculada = faturamento > 0 ? (lucroLiquidoCalculado / faturamento) * 100 : 0;
+    faturamento -
+    cotaParteSnapshot -
+    custosVariaveisUsados -
+    custosFixosSnapshot +
+    aluguelRecebidoSnapshot -
+    impostoEstimado +
+    vendaProdutos.margemContribuicao;
+  const faturamentoComProdutos = faturamento + vendaProdutos.receita;
+  const margemLiquidaPctCalculada = faturamentoComProdutos > 0 ? (lucroLiquidoCalculado / faturamentoComProdutos) * 100 : 0;
   const valido = faturamento > 0 && atendimentosTotais > 0;
 
   const salvar = () => {
@@ -187,6 +235,12 @@ function FormularioFechamento({ mes, nd, servicos, profissionais, registroExiste
       aluguelRecebidoSnapshot,
       cotaParteSnapshot,
       impostoPagoReal: impostoEstimado,
+      // Issue #114: venda de produtos, à parte dos serviços (montarDREMensal soma).
+      produtosVendidos: vendaProdutos.itens.length > 0 ? Object.fromEntries(vendaProdutos.itens.map((i) => [i.produtoId, i])) : null,
+      receitaProdutosSnapshot: vendaProdutos.receita,
+      impostoProdutosSnapshot: vendaProdutos.imposto,
+      cmvProdutosSnapshot: vendaProdutos.cmv,
+      taxaProdutosSnapshot: vendaProdutos.taxa,
       proLaboreRealPago: nd.proLabore,
       observacoes,
       lucroLiquidoCalculado,
@@ -367,6 +421,54 @@ function FormularioFechamento({ mes, nd, servicos, profissionais, registroExiste
         </>
       )}
 
+      {produtos.length > 0 && (
+        <div className="rounded-lg p-2.5 space-y-2" style={{ background: t.surfaceAlt }}>
+          <p className="text-xs font-medium" style={{ color: t.text }}>
+            Venda de produtos no mês
+          </p>
+          <p className="text-[10px]" style={{ color: t.textMuted }}>
+            Quantas unidades de cada produto você vendeu. A saída registrada no Estoque é só uma referência: ela também pode ser uso interno
+            ou perda.
+          </p>
+          {produtos.map((p) => (
+            <label key={p.id} className="grid grid-cols-[1fr_88px] gap-2 items-center">
+              <span className="min-w-0">
+                <span className="text-xs block truncate" style={{ color: t.text }}>
+                  {p.nome}
+                </span>
+                <span className="text-[10px] block" style={{ color: t.textMuted }}>
+                  {fmtBRL(N(p.precoVenda))} cada
+                  {saidasDoMes[p.id] ? ` · saídas no Estoque em ${labelMes(mes)}: ${saidasDoMes[p.id]}` : ""}
+                </span>
+              </span>
+              <input
+                type="number"
+                min="0"
+                inputMode="numeric"
+                className={`${CAMPO} font-num`}
+                style={{ background: t.surface, border: `1px solid ${t.border}`, color: t.text }}
+                value={qtdProdutos[p.id] ?? ""}
+                onChange={(e) => setQtdProdutos((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                placeholder="0"
+                aria-label={`Unidades vendidas de ${p.nome}`}
+              />
+            </label>
+          ))}
+          {vendaProdutos.orfaos > 0 && (
+            <p className="text-[10px]" style={{ color: t.textMuted }}>
+              Inclui {vendaProdutos.orfaos} {vendaProdutos.orfaos > 1 ? "produtos já excluídos" : "produto já excluído"} do Estoque, como
+              estava no fechamento.
+            </p>
+          )}
+          {vendaProdutos.receita > 0 && (
+            <p className="text-[11px]" style={{ color: t.text }}>
+              Receita de produtos: <span className="font-num font-medium">{fmtBRL(vendaProdutos.receita)}</span> · margem depois do custo,
+              do imposto e da taxa: <span className="font-num font-medium">{fmtBRL(vendaProdutos.margemContribuicao)}</span>
+            </p>
+          )}
+        </div>
+      )}
+
       <Campo label="Observações (opcional)">
         <input
           className={CAMPO}
@@ -383,6 +485,12 @@ function FormularioFechamento({ mes, nd, servicos, profissionais, registroExiste
             <div className="flex justify-between">
               <span style={{ color: t.textMuted }}>Cota-parte dos parceiros</span>
               <span className="font-num">−{fmtBRL(cotaParteSnapshot)}</span>
+            </div>
+          )}
+          {vendaProdutos.receita > 0 && (
+            <div className="flex justify-between">
+              <span style={{ color: t.textMuted }}>Margem dos produtos vendidos</span>
+              <span className="font-num">+{fmtBRL(vendaProdutos.margemContribuicao)}</span>
             </div>
           )}
           <div className="flex justify-between">
@@ -449,7 +557,7 @@ function FormularioFechamento({ mes, nd, servicos, profissionais, registroExiste
   );
 }
 
-export function FechamentoMensal({ nd, servicos, fechamentos, onSalvar, onRemover, onCarregarExemplos, profissionais }) {
+export function FechamentoMensal({ nd, servicos, fechamentos, onSalvar, onRemover, onCarregarExemplos, profissionais, produtos = [] }) {
   const t = useT();
   const [aberto, setAberto] = useState(false);
   const [editando, setEditando] = useState(null);
@@ -597,6 +705,7 @@ export function FechamentoMensal({ nd, servicos, fechamentos, onSalvar, onRemove
               nd={nd}
               servicos={servicos}
               profissionais={profissionais}
+              produtos={produtos}
               registroExistente={fechamentos.find((f) => f.mes === editando)}
               onSalvar={salvar}
               onCancelar={() => setEditando(null)}

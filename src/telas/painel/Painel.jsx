@@ -31,7 +31,9 @@ import {
   linhasPlanilhaObservatorio,
   montarDRE,
   N,
+  nivelMargemSeguranca,
   parteContasFixasCoberta,
+  quedaDeReferencia,
   situacaoTetoMei,
   taxaEfetiva,
   textoParteContasFixas,
@@ -49,7 +51,7 @@ import { DRECard } from "./DRECard.jsx";
 import { EvolucaoComparativos } from "./Evolucao.jsx";
 import { FechamentoMensal } from "./FechamentoMensal.jsx";
 import { HorasParadasCard } from "./HorasParadasCard.jsx";
-import { MESES } from "./meses.js";
+import { labelMes, MESES } from "./meses.js";
 import { ProjecaoCaixa } from "./ProjecaoCaixa.jsx";
 import { ResumoSimples } from "./ResumoSimples.jsx";
 
@@ -216,6 +218,9 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
     margemSeguranca,
     gao,
   } = calcularIndicadoresGerenciais(servicosValidos, dre, nd, negocio);
+  // Issue #85: queda de receita do próprio salão (fechamentos ou sazonalidade) que a
+  // margem de segurança precisa cobrir; abaixo dela, o indicador fica amarelo.
+  const quedaRef = quedaDeReferencia(fechamentos || [], sazonalidade);
 
   const chartData = servicosCalc
     .filter((s) => s.calc.status === "ok")
@@ -266,6 +271,7 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
       ["Ponto de equilíbrio financeiro (R$)", Number.isFinite(peFinanceiroRS) ? peFinanceiroRS : null],
       ["Ponto de equilíbrio econômico (R$)", Number.isFinite(peEconomicoRS) ? peEconomicoRS : null],
       ["Margem de segurança (%)", margemSeguranca],
+      ["Queda de receita de referência (%)", quedaRef ? quedaRef.quedaPct : ""],
       ["Grau de alavancagem operacional (x)", gao],
       ["Alíquota de imposto efetiva aplicada (%)", nd.impostoPct],
       ["Custo fixo total do negócio (R$/mês)", nd.custoFixoTotal],
@@ -503,6 +509,7 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
               taxaRetorno={N(negocio.taxaRetorno)}
               custoNaoCaixa={nd.custoFixoNaoCaixa}
               margemSeguranca={margemSeguranca}
+              quedaRef={quedaRef}
             />
           )}
 
@@ -619,6 +626,7 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
               onRemover={removerFechamento}
               onCarregarExemplos={salvarFechamentosEmLote}
               profissionais={negocio.profissionais}
+              produtos={produtosRevenda}
             />
           </div>
           {!simples && (
@@ -1056,6 +1064,20 @@ function InfoConceito({ texto, referencia }) {
 /* os custos? → rende mais que o dinheiro aplicado? Cada degrau mostra o    */
 /* valor, um medidor de quanto a receita projetada já cobre e quanto falta. */
 /* A margem de segurança fecha o card: é a folga sobre o degrau do meio.    */
+/* Issue #85: a frase que compara a margem de segurança com a queda de referência. */
+function textoFolga(nivel, queda) {
+  if (!queda) return "Registre 3 fechamentos do mês ou ajuste a sazonalidade para o app avaliar se essa folga basta.";
+  const pct = fmtPct(queda.quedaPct);
+  if (queda.fonte === "fechamentos") {
+    return nivel === "atencao"
+      ? `Mas o seu mês mais fraco (${labelMes(queda.mes)}) ficou ${pct} abaixo da média dos ${queda.meses} meses fechados: a folga é pequena.`
+      : `O seu mês mais fraco ficou ${pct} abaixo da média dos meses fechados, e a folga cobre essa queda.`;
+  }
+  return nivel === "atencao"
+    ? `Mas a sua sazonalidade prevê um mês ${pct} mais fraco (${MESES[queda.mesIndex]}): a folga é pequena.`
+    : `A sua sazonalidade prevê um mês até ${pct} mais fraco, e a folga cobre essa queda.`;
+}
+
 function EscadaPontoEquilibrio({
   receita,
   rcm,
@@ -1066,9 +1088,12 @@ function EscadaPontoEquilibrio({
   taxaRetorno,
   custoNaoCaixa,
   margemSeguranca,
+  quedaRef = null,
   cobrado,
 }) {
   const t = useT();
+  const nivelMS = nivelMargemSeguranca(margemSeguranca, quedaRef);
+  const corMS = nivelMS === "negativa" ? t.danger : nivelMS === "atencao" ? t.warningText : t.successText;
   const abrirFaq = useContext(FaqLinkContext);
   const temCapital = capitalInvestido > 0;
   // Bloco 16: com parceiros, cada ponto aparece também em valor cobrado dos clientes.
@@ -1285,9 +1310,15 @@ function EscadaPontoEquilibrio({
             {margemSeguranca > 0
               ? `A receita pode cair até ${fmtPct(margemSeguranca)} antes de chegar ao zero a zero.`
               : "A receita já está abaixo do zero a zero."}
+            {margemSeguranca > 0 && <> {textoFolga(nivelMS, quedaRef)}</>}
           </p>
-          <p className="font-num text-lg font-bold shrink-0" style={{ color: margemSeguranca > 0 ? t.successText : t.danger }}>
+          <p className="font-num text-lg font-bold shrink-0 text-right" style={{ color: corMS }}>
             {fmtPct(margemSeguranca)}
+            {nivelMS === "atencao" && (
+              <span className="block text-[10px] font-semibold" style={{ color: t.warningText }}>
+                folga pequena
+              </span>
+            )}
           </p>
         </div>
       )}

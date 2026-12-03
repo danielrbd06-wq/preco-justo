@@ -28,6 +28,7 @@ import {
   diasDesde,
   distanciaKm,
   equivalenteEmValorCobrado,
+  FECHAMENTOS_MINIMOS_FOLGA,
   fmtHoras,
   fmtPct,
   linhasPlanilhaObservatorio,
@@ -36,6 +37,7 @@ import {
   montarDRE,
   montarDREMensal,
   N,
+  nivelMargemSeguranca,
   normalizarValorBR,
   parceiroValido,
   parcelaParceiro,
@@ -45,6 +47,7 @@ import {
   posicaoNaConcorrencia,
   precoComAgendaDeHoje,
   precoUnitarioItem,
+  quedaDeReferencia,
   receitaDoSalao,
   situacaoTetoMei,
   TEMPO_NAO_PRODUTIVO_MAX_PCT,
@@ -54,6 +57,7 @@ import {
   textoParteContasFixas,
   totaisRevenda,
   ultimoPrecoPorConcorrente,
+  vendaProdutosNoMes,
   vinculoDe,
 } from "./calculos.js";
 import { gerarDadosExemplo } from "./dados/negocio.js";
@@ -1433,5 +1437,85 @@ describe("Issue #109: revenda pelo Anexo I e na DRE", () => {
       dre.resultadoOperacional,
       8,
     );
+  });
+});
+
+/* Issue #114: venda de produtos no fechamento do mês. */
+describe("Issue #114: produtos no fechamento do mês", () => {
+  const nd = { impostoRevendaPct: 4, taxaRecebimento: { pct: 3 } };
+  const produtos = [
+    { id: "p1", nome: "Pomada", precoVenda: 50, custoAquisicao: 20 },
+    { id: "p2", nome: "Xampu", precoVenda: 30, custoAquisicao: 12 },
+  ];
+
+  it("soma a venda do mês por produto, com custo, imposto e taxa", () => {
+    const v = vendaProdutosNoMes(produtos, { p1: "4", p2: "0", p3: "9" }, nd);
+    expect(v.itens).toEqual([{ produtoId: "p1", nome: "Pomada", quantidade: 4, receita: 200, cmv: 80, imposto: 8, taxa: 6 }]);
+    expect(v).toMatchObject({ receita: 200, cmv: 80, imposto: 8, taxa: 6, margemContribuicao: 106 });
+    expect(vendaProdutosNoMes(null, {}, nd).itens).toEqual([]);
+  });
+
+  it("DRE do mês e receita do salão incluem os produtos; fechamentos antigos não mudam", () => {
+    const antigo = {
+      faturamentoBruto: 9000,
+      cotaParteSnapshot: 0,
+      impostoPagoReal: 540,
+      custosVariaveisReaisInformados: 3000,
+      custosFixosSnapshot: 3560,
+    };
+    const semProdutos = montarDREMensal(antigo);
+    expect(semProdutos.receitaProdutos).toBe(0);
+    expect(receitaDoSalao(antigo)).toBe(9000);
+    const comProdutos = {
+      ...antigo,
+      receitaProdutosSnapshot: 200,
+      impostoProdutosSnapshot: 8,
+      cmvProdutosSnapshot: 80,
+      taxaProdutosSnapshot: 6,
+    };
+    const dre = montarDREMensal(comProdutos);
+    expect(dre.receitaServicos).toBe(9000);
+    expect(dre.receitaBruta).toBe(9200);
+    expect(dre.impostos).toBe(548);
+    expect(dre.custosVariaveisTotais).toBe(3086);
+    expect(dre.margemContribuicaoProdutos).toBe(106);
+    expect(dre.resultadoOperacional).toBe(semProdutos.resultadoOperacional + 106);
+    expect(receitaDoSalao(comProdutos)).toBe(9200);
+  });
+});
+
+/* Issue #85: margem de segurança amarela pela queda de receita do próprio salão. */
+describe("Issue #85: queda de referência e nível da margem de segurança", () => {
+  const f = (mes, faturamentoBruto, extra = {}) => ({ mes, faturamentoBruto, ...extra });
+
+  it("com 3 ou mais fechamentos: (média − mês mais fraco) ÷ média", () => {
+    expect(FECHAMENTOS_MINIMOS_FOLGA).toBe(3);
+    const q = quedaDeReferencia([f("2026-01", 10000), f("2026-02", 8000), f("2026-03", 12000)], Array(12).fill(100));
+    expect(q).toMatchObject({ fonte: "fechamentos", mes: "2026-02", meses: 3 });
+    expect(q.quedaPct).toBeCloseTo(20, 10);
+    // A receita do salão desconta a cota-parte e soma os produtos.
+    const comCota = quedaDeReferencia([f("2026-01", 12000, { cotaParteSnapshot: 2000 }), f("2026-02", 8000), f("2026-03", 12000)], []);
+    expect(comCota.quedaPct).toBeCloseTo(20, 10); // 10.000 (12.000 − 2.000), 8.000 e 12.000
+    expect(quedaDeReferencia([f("2026-01", 9000), f("2026-02", 9000), f("2026-03", 9000)], [])).toBeNull();
+  });
+
+  it("sem fechamentos suficientes, usa a sazonalidade ajustada; sem ela, não inventa número", () => {
+    const saz = Array(12).fill(100);
+    saz[5] = 85;
+    const q = quedaDeReferencia([f("2026-01", 10000), f("2026-02", 8000)], saz);
+    expect(q).toEqual({ quedaPct: 15, fonte: "sazonalidade", mesIndex: 5 });
+    expect(quedaDeReferencia([], Array(12).fill(100))).toBeNull();
+    expect(quedaDeReferencia(null, null)).toBeNull();
+    expect(quedaDeReferencia([f("2026-01", 0), f("2026-02", 0), f("2026-03", 0)], [110, 0, 120])).toBeNull();
+  });
+
+  it("vermelho abaixo de zero, amarelo abaixo da queda, verde no resto", () => {
+    const queda = { quedaPct: 20 };
+    expect(nivelMargemSeguranca(null, queda)).toBeNull();
+    expect(nivelMargemSeguranca(-3, queda)).toBe("negativa");
+    expect(nivelMargemSeguranca(0, queda)).toBe("negativa");
+    expect(nivelMargemSeguranca(8.4, queda)).toBe("atencao");
+    expect(nivelMargemSeguranca(20, queda)).toBe("ok");
+    expect(nivelMargemSeguranca(8.4, null)).toBe("ok");
   });
 });
