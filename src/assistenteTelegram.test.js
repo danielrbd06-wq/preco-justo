@@ -1,6 +1,6 @@
 // Bloco 24: o robô do Telegram (api/telegram.js) com o Telegram e o Gemini simulados.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import handler from "../api/telegram.js";
+import handler, { codigoConversa, diaDeBrasilia, limiteDiario } from "../api/telegram.js";
 import { decodificarLancamento, PREFIXO_LANCAR } from "./assistente.js";
 
 const SEGREDO = "segredo-de-teste";
@@ -18,6 +18,7 @@ let chamadas;
 let geminiStatus;
 let respostaIA;
 let apagarOk;
+let supabase;
 
 function respostaJson(obj, status = 200) {
   return { ok: status < 400, status, json: async () => obj, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
@@ -32,6 +33,11 @@ function fetchFalso(url, init = {}) {
     const [status, mensagem, estado] = Array.isArray(proximo) ? proximo : [proximo, "", null];
     if (status !== 200) return Promise.resolve(respostaJson({ error: { code: status, message: mensagem, status: estado } }, status));
     return Promise.resolve(respostaJson({ candidates: [{ content: { parts: [{ text: JSON.stringify(respostaIA) }] } }] }));
+  }
+  if (u.includes("supabase.co")) {
+    const proximo = supabase.length ? supabase.shift() : 1;
+    if (proximo instanceof Error) return Promise.reject(proximo);
+    return Promise.resolve(Array.isArray(proximo) ? respostaJson(proximo[1], proximo[0]) : respostaJson(proximo));
   }
   if (u.endsWith("/deleteMessages")) return Promise.resolve(respostaJson({ ok: apagarOk.length ? apagarOk.shift() : true }));
   if (u.endsWith("/getFile")) return Promise.resolve(respostaJson({ ok: true, result: { file_path: "voice/file_1.oga", file_size: 3 } }));
@@ -76,6 +82,7 @@ beforeEach(() => {
   geminiStatus = [];
   respostaIA = RESPOSTA_IA;
   apagarOk = [];
+  supabase = [];
   vi.stubGlobal("fetch", vi.fn(fetchFalso));
   vi.stubEnv("TELEGRAM_BOT_TOKEN", "123:abc");
   vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", SEGREDO);
@@ -326,5 +333,91 @@ describe("robô do Telegram (Bloco 24)", () => {
     });
     expect(chamadas.some((c) => c.url.endsWith("/setMyCommands"))).toBe(true);
     expect(certo.corpo.ok).toBe(true);
+  });
+});
+
+// Issue #90, item 1: limite de mensagens por dia, guardado no Supabase só como código da conversa.
+describe("robô do Telegram: limite de mensagens por dia (Issue #90, item 1)", () => {
+  const URL_SUPABASE = "https://exemplo.supabase.co";
+  const ligarContador = (limite) => {
+    vi.stubEnv("SUPABASE_URL", `${URL_SUPABASE}/`);
+    vi.stubEnv("SUPABASE_SECRET_KEY", "sb_secret_teste");
+    if (limite !== undefined) vi.stubEnv("LIMITE_MENSAGENS_DIA", String(limite));
+  };
+  const contagens = () => chamadas.filter((c) => c.url.includes("supabase.co"));
+
+  it("sem as variáveis do Supabase o contador fica desligado e o robô responde normalmente", async () => {
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(contagens()).toHaveLength(0);
+    expect(geminis()).toHaveLength(1);
+  });
+
+  it("dentro do limite: conta a mensagem com o código da conversa e chama a IA", async () => {
+    ligarContador();
+    supabase.push(20);
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    const [conta] = contagens();
+    expect(conta.url).toBe(`${URL_SUPABASE}/rest/v1/rpc/contar_mensagem`);
+    expect(conta.headers.apikey).toBe("sb_secret_teste");
+    expect(conta.headers.Authorization).toBeUndefined();
+    expect(conta.corpo.p_conversa).toMatch(/^[0-9a-f]{64}$/);
+    expect(conta.corpo.p_conversa).toBe(codigoConversa(42, SEGREDO));
+    expect(JSON.stringify(conta.corpo)).not.toContain("aluguel");
+    expect(conta.corpo.p_dia).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(geminis()).toHaveLength(1);
+  });
+
+  it("passou do limite: avisa até amanhã e não chama a IA", async () => {
+    ligarContador();
+    supabase.push(21);
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(geminis()).toHaveLength(0);
+    const [msg] = enviadas();
+    expect(msg.text).toContain("limite de 20 mensagens por hoje");
+    expect(msg.text).toContain("Amanhã o robô volta a responder");
+  });
+
+  it("o limite pode ser mudado pela variável LIMITE_MENSAGENS_DIA", async () => {
+    ligarContador(5);
+    supabase.push(6);
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(enviadas()[0].text).toContain("limite de 5 mensagens");
+    expect(geminis()).toHaveLength(0);
+  });
+
+  it("Supabase fora do ar ou recusando: o robô segue respondendo", async () => {
+    ligarContador();
+    supabase.push([500, { message: "erro" }], new Error("rede"));
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    await handler(post({ text: "luz 150" }), resFalso());
+    expect(contagens()).toHaveLength(2);
+    expect(geminis()).toHaveLength(2);
+  });
+
+  it("chave antiga (JWT) também vai no cabeçalho Authorization", async () => {
+    ligarContador();
+    vi.stubEnv("SUPABASE_SECRET_KEY", "eyJhbGciOi.teste");
+    await handler(post({ text: "aluguel 900" }), resFalso());
+    expect(contagens()[0].headers.Authorization).toBe("Bearer eyJhbGciOi.teste");
+  });
+
+  it("/start e /ajuda não contam", async () => {
+    ligarContador();
+    await handler(post({ text: "/start" }), resFalso());
+    await handler(post({ text: "/ajuda" }), resFalso());
+    expect(contagens()).toHaveLength(0);
+  });
+
+  it("código da conversa, dia de Brasília e limite padrão", () => {
+    expect(codigoConversa(42, "a")).not.toBe(codigoConversa(43, "a"));
+    expect(codigoConversa(42, "a")).not.toBe(codigoConversa(42, "b"));
+    expect(codigoConversa(42, "a")).not.toContain("42");
+    // 02:30 UTC de 4/12 ainda é 3/12 em Brasília (UTC−3).
+    expect(diaDeBrasilia(new Date("2026-12-04T02:30:00Z"))).toBe("2026-12-03");
+    expect(diaDeBrasilia(new Date("2026-12-04T03:30:00Z"))).toBe("2026-12-04");
+    expect(limiteDiario(undefined)).toBe(20);
+    expect(limiteDiario("abc")).toBe(20);
+    expect(limiteDiario("0")).toBe(20);
+    expect(limiteDiario("30")).toBe(30);
   });
 });
