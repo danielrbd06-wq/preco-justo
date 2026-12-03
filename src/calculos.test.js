@@ -60,7 +60,7 @@ import {
   vendaProdutosNoMes,
   vinculoDe,
 } from "./calculos.js";
-import { gerarDadosExemplo } from "./dados/negocio.js";
+import { gerarDadosExemplo, negocioTesteRapido, SEMANAS_POR_MES } from "./dados/negocio.js";
 
 /* Mesmo cenário do "Carregar exemplo": salão de 2 profissionais no Simples. */
 const negocioExemplo = () => ({
@@ -1517,5 +1517,24 @@ describe("Issue #85: queda de referência e nível da margem de segurança", () 
     expect(nivelMargemSeguranca(8.4, queda)).toBe("atencao");
     expect(nivelMargemSeguranca(20, queda)).toBe("ok");
     expect(nivelMargemSeguranca(8.4, null)).toBe("ok");
+  });
+});
+
+/* Issue #95: teste rápido com três respostas (aluguel, horas por semana e retirada). */
+describe("Issue #95: negócio provisório do teste rápido", () => {
+  it("aluguel e retirada viram o custo fixo; horas por semana × 52 ÷ 12 viram a capacidade", () => {
+    expect(SEMANAS_POR_MES).toBeCloseTo(4.3333, 4);
+    const nd = computeNegocioDerivado(negocioTesteRapido({ aluguel: 800, horasSemana: 44, retirada: 2000 }));
+    expect(nd.configurado).toBe(true);
+    expect(nd.horasTotais).toBeCloseTo(44 * (52 / 12), 10); // 190,7 h
+    expect(nd.custoFixoTotal).toBe(2800);
+    expect(nd.custoFixoPorHora).toBeCloseTo(2800 / (44 * (52 / 12)), 10); // R$ 14,69
+    expect(nd.impostoPct).toBe(0);
+    expect(nd.comissaoEquipe).toBeNull();
+  });
+
+  it("sem aluguel ainda funciona com a retirada; sem horas, não", () => {
+    expect(computeNegocioDerivado(negocioTesteRapido({ aluguel: 0, horasSemana: 40, retirada: 1500 })).configurado).toBe(true);
+    expect(computeNegocioDerivado(negocioTesteRapido({ aluguel: 800, horasSemana: 0, retirada: 1500 })).configurado).toBe(false);
   });
 });
