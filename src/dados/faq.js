@@ -597,7 +597,7 @@ export const FAQ_DADOS = [
         blocos: [
           {
             tipo: "texto",
-            texto: `É um robô no Telegram que preenche o app por você. Mande um áudio, uma foto ou uma mensagem: as contas fixas do mês, quantos dias e horas você trabalha, quanto quer retirar, o tempo e o material de cada serviço, ou a foto da nota de compra de produtos. Ele responde com um resumo e o botão "Lançar no Preço Justo".`,
+            texto: `Para abrir o robô, use o cartão "Assistente no Telegram", no fim desta página, depois de ler o aviso de privacidade. É um robô no Telegram que preenche o app por você. Mande um áudio, uma foto ou uma mensagem: as contas fixas do mês, quantos dias e horas você trabalha, quanto quer retirar, o tempo e o material de cada serviço, ou a foto da nota de compra de produtos. Ele responde com um resumo e o botão "Lançar no Preço Justo".`,
           },
           {
             tipo: "texto",

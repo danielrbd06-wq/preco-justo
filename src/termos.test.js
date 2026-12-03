@@ -104,6 +104,7 @@ describe("serviços externos", () => {
     "www.openstreetmap.org", // só link de atribuição, aberto se a pessoa clicar
     "www.w3.org", // namespace de SVG, não é acessado
     "precojustofinal.vercel.app", // o próprio site: endereço absoluto exigido pela prévia do link (Open Graph)
+    "t.me", // link do robô no Telegram (Aviso, item 4), só abre se a pessoa tocar (Issue #106)
   ]);
   it("o código só acessa os serviços declarados no Aviso de Privacidade", async () => {
     const { readdirSync, readFileSync } = await import("node:fs");

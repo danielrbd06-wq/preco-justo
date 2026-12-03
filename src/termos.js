@@ -59,6 +59,11 @@ export const CHAVE_AVISO_ASSISTENTE = "preco-justo:aviso-assistente";
 export const AVISO_ASSISTENTE =
   "O que você mandou ao robô passou pelo Telegram, pela Vercel e pela inteligência artificial do Google. Nesta fase de teste, a IA é a gratuita, em que o Google pode usar o conteúdo para melhorar os próprios produtos, e a conversa fica guardada no Telegram. Use só dados de exemplo: nada de nomes, telefones ou documentos.";
 
+/* Issue #106: link do robô dentro do app (FAQ) e o aviso mostrado antes de abri-lo. */
+export const LINK_ROBO_TELEGRAM = "https://t.me/precojusto_assistente_bot";
+export const AVISO_ANTES_DO_ROBO =
+  "Nesta fase de teste, o que você manda ao robô passa pelo Telegram, pela Vercel e pela inteligência artificial gratuita do Google, que pode usar o conteúdo para melhorar os próprios produtos. A conversa fica guardada no Telegram. Use só dados de exemplo: nada de nomes ou telefones de clientes, CPF, comprovantes de pagamento ou documentos com dados pessoais.";
+
 /* Tela de aceite: o resumo que aparece antes de começar. */
 export const RESUMO_ACEITE = [
   "Seus dados ficam só neste aparelho. O app não recebe nada do que você digita. O assistente do Telegram, opcional, tem regras próprias, explicadas no Aviso de Privacidade.",
