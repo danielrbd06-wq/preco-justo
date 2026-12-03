@@ -12,12 +12,19 @@
 /*   GEMINI_MODEL             opcional; padrão gemini-3.6-flash             */
 /*   APP_URL                  opcional; padrão https://precojustofinal.vercel.app */
 /*   TELEGRAM_CHATS_PERMITIDOS opcional; ids separados por vírgula          */
+/*   SUPABASE_URL             opcional; liga o limite de mensagens por dia  */
+/*   SUPABASE_SECRET_KEY      opcional; chave secreta do mesmo projeto      */
+/*   LIMITE_MENSAGENS_DIA     opcional; padrão 20 (Issue #90, item 1)       */
+/* Sem SUPABASE_URL e SUPABASE_SECRET_KEY o limite fica desligado. Com elas, */
+/* o Supabase guarda só um código da conversa (HMAC do id, não o id), o dia  */
+/* e quantas mensagens chegaram. Nada do que a pessoa escreveu.             */
 /* Ligar o robô (uma vez) ou testar o Gemini (Issue #90, item 3): abrir    */
 /*   https://precojustofinal.vercel.app/api/telegram?configurar             */
 /*   https://precojustofinal.vercel.app/api/telegram?diagnostico            */
 /* e digitar o segredo na página. Ele vai num cabeçalho, nunca no endereço, */
 /* que fica gravado nos registros da Vercel e no histórico do navegador.    */
 /* ======================================================================= */
+import { createHmac } from "node:crypto";
 import { lancamentoVazio, limparDadosIA, montarLinkLancamento, resumirLancamento } from "../src/assistente.js";
 
 const APP_URL_PADRAO = "https://precojustofinal.vercel.app";
@@ -27,6 +34,7 @@ const MODELOS_RESERVA = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-fla
 const PASSAGEIRO = new Set([429, 500, 502, 503, 504]);
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const TAMANHO_MAXIMO_ARQUIVO = 15 * 1024 * 1024;
+const LIMITE_MENSAGENS_PADRAO = 20;
 
 const BOAS_VINDAS = [
   "Oi! Eu sou o assistente do Preço Justo (versão de teste).",
@@ -261,6 +269,48 @@ async function limparConversa(token, chatId, ultimoId) {
 
 /* ---------- atendimento de uma mensagem ---------- */
 
+/* Limite de mensagens por dia (Issue #90, item 1). A conversa vira um código    */
+/* HMAC (64 letras e números): o Supabase nunca vê o id do Telegram. O dia é o  */
+/* de Brasília. Se o Supabase falhar, o robô segue respondendo (não trava a     */
+/* pessoa por causa do contador) e o log leva só o código do erro.              */
+export function codigoConversa(chatId, segredo) {
+  return createHmac("sha256", String(segredo || "")).update(String(chatId)).digest("hex");
+}
+
+export function diaDeBrasilia(agora = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+}
+
+export function limiteDiario(valor) {
+  const n = Number.parseInt(valor, 10);
+  return Number.isFinite(n) && n > 0 ? n : LIMITE_MENSAGENS_PADRAO;
+}
+
+async function contarMensagem(env, chatId) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return null;
+  const chave = env.SUPABASE_SECRET_KEY;
+  const headers = { "Content-Type": "application/json", apikey: chave };
+  // Chave antiga (JWT) também vai no Authorization; a nova (sb_secret_…) só no apikey.
+  if (!chave.startsWith("sb_")) headers.Authorization = `Bearer ${chave}`;
+  try {
+    const r = await fetch(`${env.SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/rpc/contar_mensagem`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ p_conversa: codigoConversa(chatId, env.TELEGRAM_WEBHOOK_SECRET), p_dia: diaDeBrasilia() }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!r.ok) {
+      console.warn("Contador de mensagens falhou:", r.status);
+      return null;
+    }
+    const total = Number(await r.json());
+    return Number.isFinite(total) ? total : null;
+  } catch (e) {
+    console.warn("Contador de mensagens falhou:", e?.name || "erro");
+    return null;
+  }
+}
+
 export async function atenderMensagem(msg, env) {
   const token = env.TELEGRAM_BOT_TOKEN;
   const chatId = msg?.chat?.id;
@@ -286,6 +336,15 @@ export async function atenderMensagem(msg, env) {
 
   if (!env.GEMINI_API_KEY) {
     await responder("O assistente ainda não está configurado (falta a chave da IA). Avise a equipe do Preço Justo.");
+    return;
+  }
+
+  const limite = limiteDiario(env.LIMITE_MENSAGENS_DIA);
+  const total = await contarMensagem(env, chatId);
+  if (total !== null && total > limite) {
+    await responder(
+      `Você chegou ao limite de ${limite} mensagens por hoje nesta fase de teste. Amanhã o robô volta a responder. Enquanto isso, dá para preencher direto no app.`,
+    );
     return;
   }
 
@@ -358,6 +417,9 @@ function lerEnv(e) {
     GEMINI_MODEL: limpo(e.GEMINI_MODEL),
     APP_URL: limpo(e.APP_URL),
     TELEGRAM_CHATS_PERMITIDOS: e.TELEGRAM_CHATS_PERMITIDOS,
+    SUPABASE_URL: limpo(e.SUPABASE_URL),
+    SUPABASE_SECRET_KEY: limpo(e.SUPABASE_SECRET_KEY),
+    LIMITE_MENSAGENS_DIA: limpo(e.LIMITE_MENSAGENS_DIA),
   };
 }
 
