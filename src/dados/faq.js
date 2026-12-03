@@ -334,6 +334,40 @@ export const FAQ_DADOS = [
         ],
       },
       {
+        id: "revenda-anexo-i",
+        pergunta: "Como o app calcula o imposto e a margem dos produtos que eu revendo?",
+        blocos: [
+          {
+            tipo: "texto",
+            texto: `Revender produtos (xampu, pomada, esmalte) é comércio, não serviço. No Simples Nacional, a revenda de mercadorias é tributada pelo Anexo I (Lei Complementar nº 123/2006, art. 18, § 4º, I), enquanto os serviços do salão vão para o Anexo III. A alíquota efetiva das duas usa a mesma receita bruta dos últimos 12 meses, informada no Negócio.`,
+          },
+          {
+            tipo: "lista",
+            itens: [
+              { titulo: "Até R$ 180 mil", texto: `alíquota nominal de 4%, sem parcela a deduzir.` },
+              { titulo: "De R$ 180 mil a R$ 360 mil", texto: `7,3%, menos R$ 5.940.` },
+              { titulo: "De R$ 360 mil a R$ 720 mil", texto: `9,5%, menos R$ 13.860.` },
+              { titulo: "De R$ 720 mil a R$ 1,8 milhão", texto: `10,7%, menos R$ 22.500.` },
+              { titulo: "De R$ 1,8 milhão a R$ 3,6 milhões", texto: `14,3%, menos R$ 87.300.` },
+              { titulo: "De R$ 3,6 milhões a R$ 4,8 milhões", texto: `19%, menos R$ 378.000.` },
+            ],
+          },
+          { tipo: "formula", texto: `Margem do produto = preço de venda − custo de compra − imposto (Anexo I) − taxa da maquininha` },
+          {
+            tipo: "texto",
+            texto: `A taxa da maquininha é a taxa média de recebimento do Negócio, quando as formas de pagamento estão preenchidas. No MEI, o imposto da revenda já está no DAS fixo, mas as vendas contam para o teto do MEI.`,
+          },
+          {
+            tipo: "exemplo",
+            texto: `Um produto comprado por R$ 20 e vendido por R$ 50 tem R$ 30 de margem bruta. No Simples, com até R$ 180 mil de faturamento em 12 meses, o imposto da revenda é de 4%, ou R$ 2. Com 3% de taxa média, saem mais R$ 1,50, e a margem fica em R$ 26,50.`,
+          },
+          {
+            tipo: "texto",
+            texto: `Em cada produto do Estoque, a "previsão de vendas por mês" leva a venda para a DRE do Painel: a receita de produtos entra na receita bruta, o imposto entra nos impostos e o custo dos produtos vendidos entra nos custos variáveis. Os fechamentos de meses passados ainda não incluem a venda de produtos.`,
+          },
+        ],
+      },
+      {
         id: "teto-mei",
         pergunta: "Qual é o teto de faturamento do MEI, e o que muda com a lei nova?",
         blocos: [
@@ -358,7 +392,7 @@ export const FAQ_DADOS = [
           },
           {
             tipo: "texto",
-            texto: `No Painel, o app multiplica por 12 o faturamento planejado do mês (serviços e aluguel de cadeira) e compara com o teto do ano: o aviso fica amarelo a partir de 80% do teto e vermelho acima dele. A venda de produtos do Estoque ainda não entra nessa conta.`,
+            texto: `No Painel, o app multiplica por 12 o faturamento planejado do mês (serviços, produtos e aluguel de cadeira) e compara com o teto do ano: o aviso fica amarelo a partir de 80% do teto e vermelho acima dele. A venda de produtos entra pela previsão de vendas por mês cadastrada em cada produto do Estoque.`,
           },
         ],
       },

@@ -32,7 +32,7 @@ test("2026: o exemplo como MEI passa do teto de R$ 81 mil, mas caberia no de 202
   await expect(aviso).toContainText("Acima do teto do MEI");
   await expect(aviso).toContainText(/R\$\s103\.549,45 no ano, 128% do teto de 2026/);
   await expect(aviso).toContainText("esse faturamento caberia nele");
-  await expect(aviso).toContainText("A venda de produtos também conta");
+  await expect(aviso).toContainText("cadastre a previsão de vendas no Estoque");
 });
 
 test("2027: o mesmo faturamento fica perto do teto de R$ 110 mil", async ({ page }) => {

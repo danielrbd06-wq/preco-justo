@@ -48,6 +48,18 @@ export const ANEXO_III = [
   { limite: 4800000, aliq: 0.33, pd: 648000 },
 ];
 
+/* Issue #109: revenda de mercadorias é comércio e vai para o Anexo I (LC 123/2006,     */
+/* art. 18, § 4º, I), com a mesma receita bruta de 12 meses do negócio. Tabela conferida */
+/* no texto da lei no Planalto (redação da LC 155/2016, vigente desde 2018).             */
+export const ANEXO_I = [
+  { limite: 180000, aliq: 0.04, pd: 0 },
+  { limite: 360000, aliq: 0.073, pd: 5940 },
+  { limite: 720000, aliq: 0.095, pd: 13860 },
+  { limite: 1800000, aliq: 0.107, pd: 22500 },
+  { limite: 3600000, aliq: 0.143, pd: 87300 },
+  { limite: 4800000, aliq: 0.19, pd: 378000 },
+];
+
 export const ANEXO_V = [
   { limite: 180000, aliq: 0.155, pd: 0 },
   { limite: 360000, aliq: 0.18, pd: 4500 },
@@ -244,7 +256,9 @@ export function computeNegocioDerivado(n) {
   let impostoPct = 0,
     fatorR = null,
     anexoUsado = null,
-    aliqInfo = null;
+    aliqInfo = null,
+    impostoRevendaPct = 0,
+    aliqInfoRevenda = null;
   if (n.regime === "simples") {
     const rbt12 = N(n.rbt12);
     const folha12 = N(n.folha12);
@@ -253,6 +267,9 @@ export function computeNegocioDerivado(n) {
     anexoUsado = elegivelIII ? "III" : "V";
     aliqInfo = aliquotaEfetiva(rbt12, elegivelIII ? ANEXO_III : ANEXO_V);
     impostoPct = aliqInfo ? aliqInfo.aliqEfetiva * 100 : 0;
+    // Issue #109: a revenda de produtos usa o Anexo I, com o mesmo RBT12.
+    aliqInfoRevenda = aliquotaEfetiva(rbt12, ANEXO_I);
+    impostoRevendaPct = aliqInfoRevenda ? aliqInfoRevenda.aliqEfetiva * 100 : 0;
   }
 
   return {
@@ -272,6 +289,8 @@ export function computeNegocioDerivado(n) {
     horasPraticas,
     custoFixoPorHora,
     impostoPct,
+    impostoRevendaPct,
+    aliqInfoRevenda,
     fatorR,
     anexoUsado,
     aliqInfo,
@@ -600,20 +619,77 @@ export function montarDREMensal(fechamento) {
   };
 }
 
-export function montarDRE(servicosCalc, nd) {
+/* Issue #109: margem de um produto de revenda. Imposto = alíquota efetiva do Anexo I  */
+/* (só no Simples; no MEI ele já está no DAS fixo); taxa = taxa média de recebimento   */
+/* do Negócio, quando as formas de pagamento estão completas. "vendasMes" é a          */
+/* estimativa de vendas por mês que entra na DRE do Painel.                            */
+export function calcularProdutoRevenda(produto, nd) {
+  const preco = Math.max(0, N(produto?.precoVenda));
+  const custo = Math.max(0, N(produto?.custoAquisicao));
+  const impostoPct = N(nd?.impostoRevendaPct);
+  const taxaPct = nd?.taxaRecebimento ? N(nd.taxaRecebimento.pct) : 0;
+  const imposto = (preco * impostoPct) / 100;
+  const taxa = (preco * taxaPct) / 100;
+  const margemBruta = preco - custo;
+  const margemContribuicao = margemBruta - imposto - taxa;
+  const vendasMes = Math.max(0, N(produto?.vendasMes));
+  return {
+    preco,
+    custo,
+    impostoPct,
+    taxaPct,
+    imposto,
+    taxa,
+    margemBruta,
+    margemBrutaPct: preco > 0 ? (margemBruta / preco) * 100 : 0,
+    margemContribuicao,
+    margemContribuicaoPct: preco > 0 ? (margemContribuicao / preco) * 100 : 0,
+    vendasMes,
+  };
+}
+
+/* Issue #109: soma do mês das vendas previstas de todos os produtos, para a DRE. */
+export function totaisRevenda(produtos, nd) {
+  const t = { receita: 0, imposto: 0, cmv: 0, taxa: 0, margemContribuicao: 0, produtosComVenda: 0 };
+  for (const p of produtos || []) {
+    const c = calcularProdutoRevenda(p, nd);
+    if (c.vendasMes <= 0 || c.preco <= 0) continue;
+    t.receita += c.preco * c.vendasMes;
+    t.imposto += c.imposto * c.vendasMes;
+    t.cmv += c.custo * c.vendasMes;
+    t.taxa += c.taxa * c.vendasMes;
+    t.margemContribuicao += c.margemContribuicao * c.vendasMes;
+    t.produtosComVenda += 1;
+  }
+  return t;
+}
+
+export function montarDRE(servicosCalc, nd, revenda = null) {
   const validos = servicosCalc.filter((s) => s.calc.status === "ok");
   // Bloco 11: valor cobrado dos clientes − cota-parte dos parceiros = receita bruta
   // do salão. A cota sai dos custos variáveis para não ser descontada duas vezes.
   const valorCobrado = validos.reduce((s, x) => s + x.calc.preco * N(x.atendimentosMes), 0);
   const cotaParteParceiros = validos.reduce((s, x) => s + N(x.calc.valorCotaParte) * N(x.atendimentosMes), 0);
-  const receitaBruta = valorCobrado - cotaParteParceiros;
-  const impostos = validos.reduce((s, x) => s + x.calc.valorImposto * N(x.atendimentosMes), 0);
+  const receitaServicos = valorCobrado - cotaParteParceiros;
+  // Issue #109: venda prevista de produtos de revenda (totaisRevenda): receita própria,
+  // imposto do Anexo I, custo dos produtos vendidos (CMV) e taxa da maquininha.
+  const receitaProdutos = N(revenda?.receita);
+  const impostosProdutos = N(revenda?.imposto);
+  const cmvProdutos = N(revenda?.cmv);
+  const taxaProdutos = N(revenda?.taxa);
+  const receitaBruta = receitaServicos + receitaProdutos;
+  const impostos = validos.reduce((s, x) => s + x.calc.valorImposto * N(x.atendimentosMes), 0) + impostosProdutos;
   const receitaLiquida = receitaBruta - impostos;
-  const custosVariaveisTotais = validos.reduce(
-    (s, x) => s + (x.calc.totalVariaveis + x.calc.valorComissao - N(x.calc.valorCotaParte) + x.calc.valorTaxaCartao) * N(x.atendimentosMes),
-    0,
-  );
+  const custosVariaveisTotais =
+    validos.reduce(
+      (s, x) =>
+        s + (x.calc.totalVariaveis + x.calc.valorComissao - N(x.calc.valorCotaParte) + x.calc.valorTaxaCartao) * N(x.atendimentosMes),
+      0,
+    ) +
+    cmvProdutos +
+    taxaProdutos;
   const margemContribuicaoTotal = receitaLiquida - custosVariaveisTotais;
+  const margemContribuicaoProdutos = receitaProdutos - impostosProdutos - cmvProdutos - taxaProdutos;
   const custosFixos = nd.custoFixoTotal;
   // Aluguel de cadeiras recebido: outra receita operacional, em linha própria.
   // custosFixosLiquidos é o que a margem dos serviços precisa cobrir — base
@@ -625,6 +701,12 @@ export function montarDRE(servicosCalc, nd) {
   return {
     valorCobrado,
     cotaParteParceiros,
+    receitaServicos,
+    receitaProdutos,
+    impostosProdutos,
+    cmvProdutos,
+    taxaProdutos,
+    margemContribuicaoProdutos,
     receitaBruta,
     impostos,
     receitaLiquida,
@@ -726,9 +808,12 @@ export function calcularIndicadoresGerenciais(servicosValidos, dre, nd, negocio)
   // ponderada (MCP) é a soma de (peso × margem de contribuição unitária) de cada um. O
   // ponto de equilíbrio do negócio inteiro, em atendimentos, é custoFixoTotal ÷ MCP.
   const somaAtendimentosMix = servicosValidos.reduce((s, x) => s + N(x.atendimentosMes), 0);
+  // Issue #109: a margem dos produtos vendidos entra por atendimento (mix constante, como
+  // no ponto de equilíbrio em R$): quem vende produto vende junto com os atendimentos.
   const margemContribuicaoPonderada =
     somaAtendimentosMix > 0
-      ? servicosValidos.reduce((s, x) => s + (N(x.atendimentosMes) / somaAtendimentosMix) * x.calc.margemContribuicaoUnitaria, 0)
+      ? servicosValidos.reduce((s, x) => s + (N(x.atendimentosMes) / somaAtendimentosMix) * x.calc.margemContribuicaoUnitaria, 0) +
+        N(dre.margemContribuicaoProdutos) / somaAtendimentosMix
       : 0;
   const pontoEquilibrioMix = margemContribuicaoPonderada > 0 ? nd.custoFixoLiquido / margemContribuicaoPonderada : Infinity;
 

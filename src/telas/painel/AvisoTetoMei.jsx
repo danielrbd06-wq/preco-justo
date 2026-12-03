@@ -6,7 +6,7 @@ import { fmtBRL, fmtPct } from "../../calculos.js";
 import { Ajuda } from "../../componentes/campos.jsx";
 import { useT } from "../../tema.js";
 
-export function AvisoTetoMei({ situacao }) {
+export function AvisoTetoMei({ situacao, comProdutos = false }) {
   const t = useT();
   const { ano, teto, faturamentoAnual, pct, nivel, tetoProximoAno, acimaProximoAno } = situacao;
   const cores =
@@ -41,7 +41,14 @@ export function AvisoTetoMei({ situacao }) {
             {nivel === "ok" ? "." : acimaProximoAno ? ", e esse faturamento também passaria dele." : ", e esse faturamento caberia nele."}
           </p>
         )}
-        {nivel !== "ok" && <p className="text-xs mt-1">A venda de produtos também conta para o teto e não está nessa conta.</p>}
+        {/* Issue #109: a venda prevista de produtos já entra no faturamento planejado. */}
+        {nivel !== "ok" && (
+          <p className="text-xs mt-1">
+            {comProdutos
+              ? "A conta já inclui a venda de produtos prevista no Estoque."
+              : "Se você vende produtos, cadastre a previsão de vendas no Estoque: elas também contam para o teto."}
+          </p>
+        )}
       </div>
     </div>
   );
