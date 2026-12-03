@@ -1,11 +1,11 @@
 import { AlertTriangle, ChevronDown, Package, Pencil, PiggyBank, Plus, Save, Trash2, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { excluirComFallback, lerComFallback, listarComFallback, salvarComFallback, uid } from "../armazenamento.js";
+import { excluirComFallback, listarComFallback, salvarComFallback, uid } from "../armazenamento.js";
 import { calcularProdutoRevenda, fmtBRL, fmtPct, N, totaisRevenda } from "../calculos.js";
 import { SkeletonCard, useToast } from "../componentes/base.jsx";
 import { Ajuda, CAMPO, Campo, CampoMoeda, CampoNumero } from "../componentes/campos.jsx";
 import { AvisoRascunhoRecuperado, useRascunho } from "../componentes/salvamento.jsx";
-import { lerProdutosRevenda } from "../produtosRevenda.js";
+import { lerMovimentosEstoque, lerProdutosRevenda } from "../produtosRevenda.js";
 import { useT } from "../tema.js";
 
 /* ======================================================================= */
@@ -632,18 +632,7 @@ export default function Estoque({ negocio, nd, onSalvarNegocio }) {
       setProdutos([]);
     }
     try {
-      const chavesM = await listarComFallback("movimento-estoque:");
-      const movimentosCarregados = await Promise.all(
-        chavesM.map(async (k) => {
-          const v = await lerComFallback(k);
-          try {
-            return v ? JSON.parse(v) : null;
-          } catch {
-            return null;
-          }
-        }),
-      );
-      setMovimentos(movimentosCarregados.filter(Boolean));
+      setMovimentos(await lerMovimentosEstoque());
     } catch {
       setMovimentos([]);
     }

@@ -597,10 +597,17 @@ export function montarDREMensal(fechamento) {
   // antigos não têm cotaParteSnapshot (vale 0) e continuam iguais.
   const valorCobrado = N(fechamento.faturamentoBruto);
   const cotaParteParceiros = N(fechamento.cotaParteSnapshot);
-  const receitaBruta = valorCobrado - cotaParteParceiros;
-  const impostos = N(fechamento.impostoPagoReal);
+  const receitaServicos = valorCobrado - cotaParteParceiros;
+  // Issue #114: venda de produtos do mês, gravada à parte. Fechamentos antigos não têm
+  // esses campos (valem 0) e continuam iguais.
+  const receitaProdutos = N(fechamento.receitaProdutosSnapshot);
+  const impostosProdutos = N(fechamento.impostoProdutosSnapshot);
+  const cmvProdutos = N(fechamento.cmvProdutosSnapshot);
+  const taxaProdutos = N(fechamento.taxaProdutosSnapshot);
+  const receitaBruta = receitaServicos + receitaProdutos;
+  const impostos = N(fechamento.impostoPagoReal) + impostosProdutos;
   const receitaLiquida = receitaBruta - impostos;
-  const custosVariaveisTotais = N(fechamento.custosVariaveisReaisInformados);
+  const custosVariaveisTotais = N(fechamento.custosVariaveisReaisInformados) + cmvProdutos + taxaProdutos;
   const margemContribuicaoTotal = receitaLiquida - custosVariaveisTotais;
   const custosFixos = N(fechamento.custosFixosSnapshot);
   const aluguelRecebido = N(fechamento.aluguelRecebidoSnapshot);
@@ -608,6 +615,12 @@ export function montarDREMensal(fechamento) {
   return {
     valorCobrado,
     cotaParteParceiros,
+    receitaServicos,
+    receitaProdutos,
+    impostosProdutos,
+    cmvProdutos,
+    taxaProdutos,
+    margemContribuicaoProdutos: receitaProdutos - impostosProdutos - cmvProdutos - taxaProdutos,
     receitaBruta,
     impostos,
     receitaLiquida,
@@ -662,6 +675,63 @@ export function totaisRevenda(produtos, nd) {
     t.produtosComVenda += 1;
   }
   return t;
+}
+
+/* Issue #114: venda real de produtos num fechamento do mês. quantidades = { id: qtd }. */
+/* Usa o preço e o custo cadastrados hoje no Estoque e grava o resultado no fechamento. */
+export function vendaProdutosNoMes(produtos, quantidades, nd) {
+  const itens = [];
+  for (const p of produtos || []) {
+    const quantidade = Math.max(0, N(quantidades?.[p.id]));
+    if (quantidade <= 0) continue;
+    const c = calcularProdutoRevenda(p, nd);
+    itens.push({
+      produtoId: p.id,
+      nome: p.nome,
+      quantidade,
+      receita: c.preco * quantidade,
+      cmv: c.custo * quantidade,
+      imposto: c.imposto * quantidade,
+      taxa: c.taxa * quantidade,
+    });
+  }
+  const soma = (k) => itens.reduce((s, i) => s + i[k], 0);
+  const receita = soma("receita");
+  const imposto = soma("imposto");
+  const cmv = soma("cmv");
+  const taxa = soma("taxa");
+  return { itens, receita, imposto, cmv, taxa, margemContribuicao: receita - imposto - cmv - taxa };
+}
+
+/* Issue #85: quanto a receita do próprio salão costuma cair, para avaliar a margem de    */
+/* segurança. Com 3 ou mais fechamentos: (média − mês mais fraco) ÷ média. Sem isso, a    */
+/* sazonalidade que a pessoa ajustou: 100 − o mês mais baixo (100 = mês normal). Sem      */
+/* nenhum dos dois, ou sem queda, null: o app não inventa um número de mercado.          */
+export const FECHAMENTOS_MINIMOS_FOLGA = 3;
+export function quedaDeReferencia(fechamentos, sazonalidade) {
+  const receitas = (fechamentos || []).map((f) => ({ mes: f.mes, receita: receitaDoSalao(f) })).filter((x) => x.receita > 0);
+  if (receitas.length >= FECHAMENTOS_MINIMOS_FOLGA) {
+    const media = receitas.reduce((s, x) => s + x.receita, 0) / receitas.length;
+    const fraco = receitas.reduce((a, b) => (b.receita < a.receita ? b : a));
+    const quedaPct = ((media - fraco.receita) / media) * 100;
+    return quedaPct > 0 ? { quedaPct, fonte: "fechamentos", mes: fraco.mes, meses: receitas.length } : null;
+  }
+  const lista = (sazonalidade || []).map(N);
+  const validos = lista.filter((v) => v > 0);
+  if (validos.length > 0) {
+    const menor = Math.min(...validos);
+    if (menor < 100) return { quedaPct: 100 - menor, fonte: "sazonalidade", mesIndex: lista.indexOf(menor) };
+  }
+  return null;
+}
+
+/* Issue #85: cor da margem de segurança. "negativa" abaixo de zero (vermelho); "atencao"   */
+/* quando é positiva, mas menor que a queda de referência (amarelo); "ok" no resto.        */
+export function nivelMargemSeguranca(margemSegurancaPct, queda) {
+  if (margemSegurancaPct === null || margemSegurancaPct === undefined) return null;
+  if (margemSegurancaPct <= 0) return "negativa";
+  if (queda && margemSegurancaPct < queda.quedaPct) return "atencao";
+  return "ok";
 }
 
 export function montarDRE(servicosCalc, nd, revenda = null) {
@@ -1057,7 +1127,8 @@ export function linhasPlanilhaObservatorio(concorrentes, meusLocais, servicos, n
 /* Receita do salão num fechamento do mês. Fechamentos antigos, sem a cota  */
 /* registrada, ficam iguais ao faturamento.                                 */
 export function receitaDoSalao(fechamento) {
-  return N(fechamento?.faturamentoBruto) - N(fechamento?.cotaParteSnapshot);
+  // Issue #114: a venda de produtos do mês também é receita do salão.
+  return N(fechamento?.faturamentoBruto) - N(fechamento?.cotaParteSnapshot) + N(fechamento?.receitaProdutosSnapshot);
 }
 
 /* Quanto um valor em receita do salão representa em valor cobrado, pela    */

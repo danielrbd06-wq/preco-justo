@@ -363,7 +363,7 @@ export const FAQ_DADOS = [
           },
           {
             tipo: "texto",
-            texto: `Em cada produto do Estoque, a "previsão de vendas por mês" leva a venda para a DRE do Painel: a receita de produtos entra na receita bruta, o imposto entra nos impostos e o custo dos produtos vendidos entra nos custos variáveis. Os fechamentos de meses passados ainda não incluem a venda de produtos.`,
+            texto: `Em cada produto do Estoque, a "previsão de vendas por mês" leva a venda para a DRE do Painel: a receita de produtos entra na receita bruta, o imposto entra nos impostos e o custo dos produtos vendidos entra nos custos variáveis. No fechamento do mês, você informa quantas unidades de cada produto vendeu, e a venda entra na DRE daquele mês.`,
           },
         ],
       },
@@ -515,6 +515,10 @@ export const FAQ_DADOS = [
           {
             tipo: "exemplo",
             texto: `Se seu ponto de equilíbrio é R$ 8.000 e você fatura R$ 10.000, sua margem de segurança é 20% — um mês de baixa temporada com queda de até 20% no faturamento ainda mantém o negócio sem prejuízo; acima disso, entra em zona de risco.`,
+          },
+          {
+            tipo: "texto",
+            texto: `Margem positiva não quer dizer folga suficiente. No Painel, ela fica amarela quando é menor que a queda de receita que o seu próprio salão já teve: com 3 ou mais fechamentos do mês, a distância entre a média e o mês mais fraco; sem isso, o mês mais baixo da sazonalidade que você ajustou. O app não usa um número de mercado. Abaixo de zero, ela fica vermelha.`,
           },
         ],
       },
