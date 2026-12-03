@@ -1,12 +1,14 @@
 /* Aba Calculadora: passo a passo do preço de um serviço. */
 import { AlertTriangle, Building2, CheckCircle2, Plus, Save, X } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { CHAVE_RASCUNHO_SERVICO, uid } from "../../armazenamento.js";
+import { CHAVE_RASCUNHO_SERVICO, lerComFallback, salvarComFallback, uid } from "../../armazenamento.js";
 import {
   calcularParaExibicao,
   calcularReverso,
   calcularServico,
   comissaoEfetiva,
+  computeNegocioDerivado,
+  fmtBRL,
   fmtHoras,
   fmtPct,
   N,
@@ -16,8 +18,9 @@ import {
   taxaEfetiva,
 } from "../../calculos.js";
 import { useToast } from "../../componentes/base.jsx";
-import { CAMPO, Campo, CampoNumero, CampoPct } from "../../componentes/campos.jsx";
+import { CAMPO, Campo, CampoMoeda, CampoNumero, CampoPct } from "../../componentes/campos.jsx";
 import { BannerNaoSalvo, IndicadorAutoSalvar, useAutoSalvar, useRascunho } from "../../componentes/salvamento.jsx";
+import { negocioTesteRapido } from "../../dados/negocio.js";
 import { custosVariaveisIniciaisPorSegmento, TEMPLATES_SERVICO, TEMPLATES_SERVICO_POR_SEGMENTO } from "../../dados/segmentos.js";
 import { useModoApp } from "../../modoApp.js";
 import { useT } from "../../tema.js";
@@ -119,9 +122,148 @@ function BarraProgressoWizard({ passo, onIr }) {
   );
 }
 
-export function Calculadora({
+/* Issue #95: teste rápido antes de preencher o Negócio. As três respostas ficam     */
+/* guardadas no aparelho; com o Negócio configurado, o teste deixa de ser usado.      */
+const CHAVE_TESTE_RAPIDO = "teste-rapido:valores";
+
+export function Calculadora(props) {
+  const [teste, setTeste] = useState(null);
+  const [mudandoTeste, setMudandoTeste] = useState(false);
+  useEffect(() => {
+    if (props.negocioConfigurado) return;
+    lerComFallback(CHAVE_TESTE_RAPIDO)
+      .then((v) => {
+        try {
+          if (v) setTeste(JSON.parse(v));
+        } catch {
+          /* valor corrompido: começa sem teste */
+        }
+      })
+      .catch(() => {});
+  }, [props.negocioConfigurado]);
+  const ndTeste = useMemo(() => (teste ? computeNegocioDerivado(negocioTesteRapido(teste)) : null), [teste]);
+
+  if (props.negocioConfigurado) return <CalculadoraInterna {...props} />;
+  if (ndTeste?.configurado && !mudandoTeste) {
+    return <CalculadoraInterna {...props} nd={ndTeste} testeRapido={teste} onMudarTeste={() => setMudandoTeste(true)} />;
+  }
+  return (
+    <PortaoCalculadora
+      irParaNegocio={props.irParaNegocio}
+      valoresIniciais={teste}
+      onTestar={(v) => {
+        setTeste(v);
+        salvarComFallback(CHAVE_TESTE_RAPIDO, JSON.stringify(v));
+        setMudandoTeste(false);
+      }}
+    />
+  );
+}
+
+function PortaoCalculadora({ irParaNegocio, valoresIniciais, onTestar }) {
+  const t = useT();
+  const [aluguel, setAluguel] = useState(valoresIniciais?.aluguel ?? "");
+  const [horasSemana, setHorasSemana] = useState(valoresIniciais?.horasSemana ?? "");
+  const [retirada, setRetirada] = useState(valoresIniciais?.retirada ?? "");
+  const valido = N(horasSemana) > 0 && N(aluguel) + N(retirada) > 0;
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl p-8 text-center" style={{ background: t.surfaceAlt, border: `1px dashed ${t.border}` }}>
+        <Building2 size={22} className="mx-auto mb-3" style={{ color: t.textMuted }} />
+        <p className="text-sm font-medium" style={{ color: t.text }}>
+          Configure seu negócio primeiro
+        </p>
+        <p className="text-xs mt-1 mb-4" style={{ color: t.textMuted }}>
+          Custos fixos, capacidade e regime tributário ficam configurados uma vez só, na aba Negócio.
+        </p>
+        <button
+          type="button"
+          onClick={irParaNegocio}
+          className="btn-press rounded-xl px-4 py-2 text-sm font-semibold"
+          style={{ background: t.success, color: t.onSuccess }}
+        >
+          Ir para Negócio
+        </button>
+      </div>
+      <section
+        aria-labelledby="teste-rapido-titulo"
+        className="fade-up rounded-2xl p-5 space-y-3"
+        style={{ background: t.surface, border: `1px solid ${t.border}`, boxShadow: t.shadow }}
+      >
+        <h2 id="teste-rapido-titulo" className="text-sm font-semibold" style={{ color: t.text }}>
+          Ou teste um preço agora
+        </h2>
+        <p className="text-xs" style={{ color: t.textMuted }}>
+          Responda três perguntas e veja um preço provisório. Para o preço de verdade, preencha o Negócio depois.
+        </p>
+        <div className="grid sm:grid-cols-3 gap-3">
+          <Campo label="Aluguel por mês" ajuda="Se não paga aluguel, deixe em branco.">
+            <CampoMoeda value={aluguel} onChange={setAluguel} />
+          </Campo>
+          <Campo label="Horas de atendimento por semana">
+            <CampoNumero value={horasSemana} onChange={setHorasSemana} placeholder="ex: 44" />
+          </Campo>
+          <Campo label="Quanto quer tirar por mês para você">
+            <CampoMoeda value={retirada} onChange={setRetirada} />
+          </Campo>
+        </div>
+        <button
+          type="button"
+          disabled={!valido}
+          onClick={() => onTestar({ aluguel: N(aluguel), horasSemana: N(horasSemana), retirada: N(retirada) })}
+          className="btn-press rounded-xl px-4 py-2 text-sm font-semibold"
+          style={{
+            background: valido ? t.primaryText : t.surfaceAlt,
+            color: valido ? t.onPrimary : t.textMuted,
+            opacity: valido ? 1 : 0.7,
+          }}
+        >
+          Testar preços
+        </button>
+      </section>
+    </div>
+  );
+}
+
+/* Issue #95: aviso fixo do teste rápido, no topo da Calculadora. */
+function AvisoTesteRapido({ valores, irParaNegocio, onMudar }) {
+  const t = useT();
+  return (
+    <div role="note" className="pop-in rounded-xl p-3 mb-4 text-sm" style={{ background: t.warningSoft, color: t.warningText }}>
+      <p className="font-semibold flex items-center gap-1.5">
+        <AlertTriangle size={15} className="shrink-0" /> Teste rápido, com valores provisórios
+      </p>
+      <p className="mt-1">
+        Conta feita com {fmtBRL(valores.aluguel)} de aluguel, {fmtBRL(valores.retirada)} de retirada e {valores.horasSemana} horas de
+        atendimento por semana. Faltam as outras contas fixas (luz, água, internet, contador) e o imposto, então o preço de verdade tende a
+        ser maior.
+      </p>
+      <div className="flex flex-wrap gap-2 mt-2">
+        <button
+          type="button"
+          onClick={irParaNegocio}
+          className="btn-press rounded-lg px-3 py-1.5 text-xs font-semibold"
+          style={{ background: t.primaryText, color: t.onPrimary }}
+        >
+          Preencher o Negócio
+        </button>
+        <button
+          type="button"
+          onClick={onMudar}
+          className="btn-press rounded-lg px-3 py-1.5 text-xs font-semibold"
+          style={{ background: t.surface, color: t.text, border: `1px solid ${t.border}` }}
+        >
+          Mudar os valores
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CalculadoraInterna({
   nd,
-  negocioConfigurado,
+  testeRapido = null,
+  onMudarTeste,
   irParaNegocio,
   servicos,
   onSalvarServico,
@@ -577,31 +719,10 @@ export function Calculadora({
 
   const cardStyle = { background: t.surface, border: `1px solid ${t.border}`, boxShadow: t.shadow };
 
-  if (!negocioConfigurado) {
-    return (
-      <div className="rounded-2xl p-10 text-center" style={{ background: t.surfaceAlt, border: `1px dashed ${t.border}` }}>
-        <Building2 size={22} className="mx-auto mb-3" style={{ color: t.textMuted }} />
-        <p className="text-sm font-medium" style={{ color: t.text }}>
-          Configure seu negócio primeiro
-        </p>
-        <p className="text-xs mt-1 mb-4" style={{ color: t.textMuted }}>
-          Custos fixos, capacidade e regime tributário ficam configurados uma vez só, na aba Negócio.
-        </p>
-        <button
-          type="button"
-          onClick={irParaNegocio}
-          className="btn-press rounded-xl px-4 py-2 text-sm font-semibold"
-          style={{ background: t.success, color: t.onSuccess }}
-        >
-          Ir para Negócio
-        </button>
-      </div>
-    );
-  }
-
   return (
     <div>
-      {nd?.regime === "indefinido" && (
+      {testeRapido && <AvisoTesteRapido valores={testeRapido} irParaNegocio={irParaNegocio} onMudar={onMudarTeste} />}
+      {nd?.regime === "indefinido" && !testeRapido && (
         <div className="flex gap-2 items-start rounded-xl p-3 mb-4 text-sm" style={{ background: t.warningSoft, color: t.warningText }}>
           <AlertTriangle size={15} className="mt-0.5 shrink-0" />
           <span>

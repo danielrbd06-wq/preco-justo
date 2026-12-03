@@ -1,6 +1,24 @@
 /* Negócio vazio de partida e os dados de exemplo para demonstração. */
 import { uid } from "../armazenamento.js";
 
+/* Issue #95: teste rápido na Calculadora, antes de preencher o Negócio. Três respostas */
+/* viram um negócio provisório: aluguel como única conta fixa, a retirada como          */
+/* pró-labore e as horas por semana × 52 ÷ 12 semanas por mês, para 1 profissional.    */
+/* Sem regime (sem imposto). As outras contas fixas faltam, e o app avisa.             */
+export const SEMANAS_POR_MES = 52 / 12;
+export function negocioTesteRapido({ aluguel, horasSemana, retirada }) {
+  return {
+    ...NEGOCIO_PADRAO,
+    custosFixos: [{ id: "teste-rapido-aluguel", nome: "Aluguel (teste rápido)", valor: String(aluguel ?? ""), semCaixa: false }],
+    profissionais: [],
+    numeroProfissionais: "1",
+    horasDia: String(horasSemana ?? ""),
+    diasMes: String(SEMANAS_POR_MES),
+    proLabore: String(retirada ?? ""),
+    regime: "indefinido",
+  };
+}
+
 export const NEGOCIO_PADRAO = {
   custosFixos: [
     { id: uid(), nome: "Aluguel do espaço", valor: "", semCaixa: false },
