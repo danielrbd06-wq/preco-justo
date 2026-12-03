@@ -49,8 +49,19 @@ function resFalso() {
     r.corpo = o;
     return r;
   };
+  r.cabecalhos = {};
+  r.setHeader = (k, v) => {
+    r.cabecalhos[k] = v;
+  };
+  r.send = (t) => {
+    r.corpo = t;
+    return r;
+  };
   return r;
 }
+
+// Issue #90, item 3: ações de administração chegam num POST, com a ação e o segredo em cabeçalhos.
+const admin = (acao, segredo) => ({ method: "POST", headers: { "x-preco-justo-acao": acao, "x-preco-justo-segredo": segredo }, body: {} });
 
 const post = (message, segredo = SEGREDO) => ({
   method: "POST",
@@ -192,7 +203,7 @@ describe("robô do Telegram (Bloco 24)", () => {
     expect(enviadas()[0].text).toMatch(/chave da IA não foi aceita/);
     geminiStatus = [[401, "Request had invalid authentication credentials. AQ.Ab8RN6exemploexemplo", "UNAUTHENTICATED"]];
     const diag = resFalso();
-    await handler({ method: "GET", query: { diagnostico: SEGREDO } }, diag);
+    await handler(admin("diagnostico", SEGREDO), diag);
     expect(diag.corpo.erro.mensagem).toBe("Request had invalid authentication credentials. [chave]");
   });
 
@@ -212,20 +223,20 @@ describe("robô do Telegram (Bloco 24)", () => {
 
   it("diagnóstico: com o segredo, testa o Gemini e mostra o modelo usado ou o erro exato, sem a chave", async () => {
     const certo = resFalso();
-    await handler({ method: "GET", query: { diagnostico: SEGREDO } }, certo);
+    await handler(admin("diagnostico", SEGREDO), certo);
     expect(certo.corpo).toMatchObject({ ok: true, tokenDoRobo: true, modeloUsado: "gemini-3.6-flash" });
     expect(certo.corpo.chaveDaIA).toBe("chav… (11 caracteres)");
     expect(certo.corpo.entendeu[0]).toMatch(/Aluguel/);
 
     geminiStatus = [[400, "API key not valid AIzaSyEXEMPLO1234567890", "INVALID_ARGUMENT"]];
     const erro = resFalso();
-    await handler({ method: "GET", query: { diagnostico: SEGREDO } }, erro);
+    await handler(admin("diagnostico", SEGREDO), erro);
     expect(erro.corpo.ok).toBe(false);
     expect(erro.corpo.erro).toMatchObject({ http: 400, status: "INVALID_ARGUMENT" });
     expect(erro.corpo.erro.mensagem).toBe("API key not valid [chave]");
 
     const semSegredo = resFalso();
-    await handler({ method: "GET", query: { diagnostico: "outro" } }, semSegredo);
+    await handler(admin("diagnostico", "outro"), semSegredo);
     expect(semSegredo.statusCode).toBe(404);
   });
 
@@ -281,12 +292,32 @@ describe("robô do Telegram (Bloco 24)", () => {
     expect(enviadas()[0].text).toMatch(/teste fechado/);
   });
 
+  it("segredo no endereço não vale mais: o GET só devolve a página para digitar o segredo (Issue #90, item 3)", async () => {
+    for (const query of [{ configurar: SEGREDO }, { diagnostico: SEGREDO }, { configurar: "" }]) {
+      const r = resFalso();
+      await handler({ method: "GET", query }, r);
+      expect(r.statusCode).toBe(200);
+      expect(r.cabecalhos["Content-Type"]).toMatch(/text\/html/);
+      expect(r.cabecalhos["Cache-Control"]).toBe("no-store");
+      expect(r.corpo).toMatch(/type="password"/);
+      expect(r.corpo).not.toContain(SEGREDO);
+    }
+    expect(chamadas.some((c) => c.url.endsWith("/setWebhook"))).toBe(false);
+    expect(geminis()).toHaveLength(0);
+    const nada = resFalso();
+    await handler({ method: "GET", query: {} }, nada);
+    expect(nada.statusCode).toBe(404);
+    const acaoInvalida = resFalso();
+    await handler(admin("apagar-tudo", SEGREDO), acaoInvalida);
+    expect(acaoInvalida.statusCode).toBe(404);
+  });
+
   it("link de configuração: com o segredo, liga o webhook com o mesmo segredo; sem ele, 404", async () => {
     const errado = resFalso();
-    await handler({ method: "GET", query: { configurar: "outro" } }, errado);
+    await handler(admin("configurar", "outro"), errado);
     expect(errado.statusCode).toBe(404);
     const certo = resFalso();
-    await handler({ method: "GET", query: { configurar: SEGREDO } }, certo);
+    await handler(admin("configurar", SEGREDO), certo);
     const webhook = chamadas.find((c) => c.url.endsWith("/setWebhook"));
     expect(webhook.corpo).toMatchObject({
       url: "https://precojustofinal.vercel.app/api/telegram",

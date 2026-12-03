@@ -400,14 +400,14 @@ const horas = (h) => `${String(h).replace(".", ",")} h`;
 
 /* Issue #82: o aviso de privacidade do assistente aparece no primeiro       */
 /* lançamento (e de novo se os termos mudarem) e precisa ser marcado.         */
-function lerAvisoAssistenteVisto() {
+export function lerAvisoAssistenteVisto() {
   try {
     return window.localStorage.getItem(CHAVE_AVISO_ASSISTENTE) === VERSAO_TERMOS;
   } catch {
     return false;
   }
 }
-function guardarAvisoAssistenteVisto() {
+export function guardarAvisoAssistenteVisto() {
   try {
     window.localStorage.setItem(CHAVE_AVISO_ASSISTENTE, VERSAO_TERMOS);
   } catch {
@@ -415,15 +415,23 @@ function guardarAvisoAssistenteVisto() {
   }
 }
 
-function AvisoPrivacidadeAssistente({ ciente, onCiente, onLerAviso, desativado }) {
+/* Issue #106: o mesmo aviso serve antes de abrir o robô (FAQ), com outro título e texto. */
+export function AvisoPrivacidadeAssistente({
+  ciente,
+  onCiente,
+  onLerAviso,
+  desativado,
+  titulo = "Antes do primeiro lançamento",
+  texto = AVISO_ASSISTENTE,
+}) {
   const t = useT();
   return (
     <div className="rounded-xl p-3 space-y-2.5" style={{ background: t.warningSoft, border: `1px solid ${t.warning}` }}>
       <p className="text-xs font-semibold inline-flex items-center gap-1.5" style={{ color: t.warningText }}>
-        <ShieldCheck size={14} /> Antes do primeiro lançamento
+        <ShieldCheck size={14} /> {titulo}
       </p>
       <p className="text-xs leading-relaxed" style={{ color: t.text }}>
-        {AVISO_ASSISTENTE}
+        {texto}
       </p>
       {onLerAviso && (
         <button

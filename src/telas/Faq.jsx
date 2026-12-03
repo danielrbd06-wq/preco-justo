@@ -1,13 +1,71 @@
 /* Aba FAQ (carregada sob demanda, Bloco 21): perguntas, privacidade e termos. */
-import { CheckCircle2, ChevronDown, Download, FileText, HelpCircle, ShieldCheck, Trash2 } from "lucide-react";
+import { Bot, CheckCircle2, ChevronDown, Download, ExternalLink, FileText, HelpCircle, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { apagarTodosOsDados } from "../armazenamento.js";
 import { Girando } from "../componentes/base.jsx";
 import { CAMPO } from "../componentes/campos.jsx";
-import { BlocoResposta } from "../componentes/folhas.jsx";
+import { AvisoPrivacidadeAssistente, BlocoResposta, guardarAvisoAssistenteVisto, lerAvisoAssistenteVisto } from "../componentes/folhas.jsx";
 import { baixarCopiaSeguranca } from "../componentes/salvamento.jsx";
 import { FAQ_DADOS } from "../dados/faq.js";
 import { useT } from "../tema.js";
+import { AVISO_ANTES_DO_ROBO, LINK_ROBO_TELEGRAM } from "../termos.js";
+
+/* Issue #106: entrada para o robô do Telegram. O link só libera depois do aviso de  */
+/* privacidade marcado (o mesmo registro do primeiro lançamento, pela versão).       */
+function CartaoAssistente({ onAbrirDocumento }) {
+  const t = useT();
+  const [ciente, setCiente] = useState(lerAvisoAssistenteVisto);
+  const marcar = (v) => {
+    setCiente(v);
+    if (v) guardarAvisoAssistenteVisto();
+  };
+  const estiloBotao = "btn-press touch-target inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold";
+  return (
+    <section
+      aria-labelledby="assistente-titulo"
+      className="fade-up rounded-2xl p-4 sm:p-5 space-y-3"
+      style={{ background: t.surface, border: `1px solid ${t.border}`, boxShadow: t.shadow }}
+    >
+      <div className="flex items-center gap-1.5">
+        <Bot size={14} style={{ color: t.primaryText }} />
+        <h2 id="assistente-titulo" className="text-sm font-semibold" style={{ color: t.text }}>
+          Assistente no Telegram (em teste)
+        </h2>
+      </div>
+      <p className="text-sm" style={{ color: t.text }}>
+        Mande ao robô um áudio, uma foto ou uma mensagem e receba um link que preenche o Negócio, a Calculadora e o Estoque. Você confere
+        tudo antes de lançar no app.
+      </p>
+      <AvisoPrivacidadeAssistente
+        titulo="Antes de abrir o robô"
+        texto={AVISO_ANTES_DO_ROBO}
+        ciente={ciente}
+        onCiente={marcar}
+        onLerAviso={() => onAbrirDocumento("privacidade")}
+      />
+      {ciente ? (
+        <a
+          href={LINK_ROBO_TELEGRAM}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={estiloBotao}
+          style={{ background: t.primaryText, color: t.onPrimary }}
+        >
+          <ExternalLink size={14} /> Abrir o assistente no Telegram
+        </a>
+      ) : (
+        <button
+          type="button"
+          disabled
+          className={estiloBotao}
+          style={{ background: t.surfaceAlt, color: t.textMuted, border: `1px solid ${t.border}` }}
+        >
+          <ExternalLink size={14} /> Abrir o assistente no Telegram
+        </button>
+      )}
+    </section>
+  );
+}
 
 function CartaoPrivacidade({ aceite, onAbrirDocumento }) {
   const t = useT();
@@ -281,6 +339,8 @@ export default function Faq({ alvo, aceite, onAbrirDocumento } = {}) {
           );
         })
       )}
+
+      <CartaoAssistente onAbrirDocumento={onAbrirDocumento} />
 
       <CartaoPrivacidade aceite={aceite} onAbrirDocumento={onAbrirDocumento} />
 

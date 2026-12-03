@@ -12,10 +12,11 @@
 /*   GEMINI_MODEL             opcional; padrão gemini-3.6-flash             */
 /*   APP_URL                  opcional; padrão https://precojustofinal.vercel.app */
 /*   TELEGRAM_CHATS_PERMITIDOS opcional; ids separados por vírgula          */
-/* Ligar o robô (uma vez): abrir                                            */
-/*   https://precojustofinal.vercel.app/api/telegram?configurar=<SEGREDO>   */
-/* Testar o Gemini e ver o erro exato (guia anônima):                       */
-/*   https://precojustofinal.vercel.app/api/telegram?diagnostico=<SEGREDO>  */
+/* Ligar o robô (uma vez) ou testar o Gemini (Issue #90, item 3): abrir    */
+/*   https://precojustofinal.vercel.app/api/telegram?configurar             */
+/*   https://precojustofinal.vercel.app/api/telegram?diagnostico            */
+/* e digitar o segredo na página. Ele vai num cabeçalho, nunca no endereço, */
+/* que fica gravado nos registros da Vercel e no histórico do navegador.    */
 /* ======================================================================= */
 import { lancamentoVazio, limparDadosIA, montarLinkLancamento, resumirLancamento } from "../src/assistente.js";
 
@@ -360,55 +361,87 @@ function lerEnv(e) {
   };
 }
 
+/* Página de administração (Issue #90, item 3): só um campo para o segredo e um botão. */
+/* O segredo vai por cabeçalho num POST para este mesmo endereço.                       */
+function paginaAdmin(acao) {
+  const titulo = acao === "configurar" ? "Ligar o robô do Preço Justo" : "Testar a IA do robô do Preço Justo";
+  const botao = acao === "configurar" ? "Ligar o robô" : "Testar a IA";
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${titulo}</title>
+<style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1e2a2a}label{display:block;margin:16px 0 6px;font-weight:600}input{width:100%;padding:10px;font-size:16px;box-sizing:border-box}button{margin-top:12px;padding:10px 16px;font-size:16px;font-weight:600;cursor:pointer}pre{background:#f3f6f6;padding:12px;white-space:pre-wrap;word-break:break-word}</style></head>
+<body><h1>${titulo}</h1><p>Digite o segredo do robô (a variável TELEGRAM_WEBHOOK_SECRET da Vercel). Ele vai num cabeçalho e não fica no endereço.</p>
+<form id="f"><label for="s">Segredo do robô</label><input id="s" type="password" autocomplete="off" required><button type="submit">${botao}</button></form><pre id="r" aria-live="polite"></pre>
+<script>document.getElementById("f").addEventListener("submit",async(e)=>{e.preventDefault();const r=document.getElementById("r");r.textContent="Aguarde…";try{const resp=await fetch(location.pathname,{method:"POST",headers:{"x-preco-justo-acao":"${acao}","x-preco-justo-segredo":document.getElementById("s").value}});r.textContent=resp.status===404?"Segredo não aceito.":JSON.stringify(await resp.json(),null,2);}catch(err){r.textContent="Não foi possível falar com o robô agora.";}});</script></body></html>`;
+}
+
+// Diagnóstico: testa o Gemini com uma frase fixa e mostra o resultado (ou o erro exato).
+async function diagnosticar(env, res) {
+  const base = {
+    tokenDoRobo: Boolean(env.TELEGRAM_BOT_TOKEN),
+    chaveDaIA: env.GEMINI_API_KEY ? `${env.GEMINI_API_KEY.slice(0, 4)}… (${env.GEMINI_API_KEY.length} caracteres)` : "faltando",
+    modeloConfigurado: env.GEMINI_MODEL || null,
+  };
+  if (!env.GEMINI_API_KEY) {
+    res.status(200).json({ ok: false, ...base });
+    return;
+  }
+  try {
+    const r = await perguntarGemini(env.GEMINI_API_KEY, env.GEMINI_MODEL, [{ text: "A mensagem é: pago 900 de aluguel" }]);
+    res.status(200).json({ ok: true, ...base, modeloUsado: r.modelo, entendeu: resumirLancamento(limparDadosIA(r.dados)) });
+  } catch (e) {
+    res.status(200).json({ ok: false, ...base, erro: { http: e?.http ?? null, status: e?.status ?? null, mensagem: semChave(e?.message) }, tentativas: e?.tentativas || [] });
+  }
+}
+
+// Ligar o robô: registra este endereço no Telegram, com o segredo, e o menu de comandos.
+async function configurar(env, segredo, res) {
+  if (!env.TELEGRAM_BOT_TOKEN) {
+    res.status(404).json({ ok: false });
+    return;
+  }
+  const base = String(env.APP_URL || APP_URL_PADRAO).replace(/\/+$/, "");
+  const webhook = await telegram(env.TELEGRAM_BOT_TOKEN, "setWebhook", {
+    url: `${base}/api/telegram`,
+    secret_token: segredo,
+    allowed_updates: ["message"],
+    drop_pending_updates: true,
+  });
+  await telegram(env.TELEGRAM_BOT_TOKEN, "setMyCommands", {
+    commands: [
+      { command: "start", description: "Como usar o assistente" },
+      { command: "ajuda", description: "Exemplos de mensagens" },
+    ],
+  });
+  res.status(200).json({ ok: !!webhook?.ok, descricao: webhook?.description || null, endereco: `${base}/api/telegram` });
+}
+
 export default async function handler(req, res) {
   const env = lerEnv(process.env);
   const segredo = env.TELEGRAM_WEBHOOK_SECRET;
 
-  // Diagnóstico: testa o Gemini com uma frase fixa e mostra o resultado (ou o erro exato).
-  if (req.method === "GET" && req.query?.diagnostico !== undefined) {
-    if (!segredo || req.query.diagnostico !== segredo) {
+  // Issue #90, item 3: o segredo nunca vem no endereço. Um GET devolve só a página
+  // onde a pessoa digita o segredo; a ação chega num POST, com o segredo e a ação em
+  // cabeçalhos próprios. Qualquer valor no endereço é ignorado.
+  if (req.method === "GET") {
+    const acao = req.query?.configurar !== undefined ? "configurar" : req.query?.diagnostico !== undefined ? "diagnostico" : null;
+    if (!acao) {
       res.status(404).json({ ok: false });
       return;
     }
-    const base = {
-      tokenDoRobo: Boolean(env.TELEGRAM_BOT_TOKEN),
-      chaveDaIA: env.GEMINI_API_KEY ? `${env.GEMINI_API_KEY.slice(0, 4)}… (${env.GEMINI_API_KEY.length} caracteres)` : "faltando",
-      modeloConfigurado: env.GEMINI_MODEL || null,
-    };
-    if (!env.GEMINI_API_KEY) {
-      res.status(200).json({ ok: false, ...base });
-      return;
-    }
-    try {
-      const r = await perguntarGemini(env.GEMINI_API_KEY, env.GEMINI_MODEL, [{ text: "A mensagem é: pago 900 de aluguel" }]);
-      res.status(200).json({ ok: true, ...base, modeloUsado: r.modelo, entendeu: resumirLancamento(limparDadosIA(r.dados)) });
-    } catch (e) {
-      res.status(200).json({ ok: false, ...base, erro: { http: e?.http ?? null, status: e?.status ?? null, mensagem: semChave(e?.message) }, tentativas: e?.tentativas || [] });
-    }
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Robots-Tag", "noindex");
+    res.status(200).send(paginaAdmin(acao));
     return;
   }
 
-  // Ligar o robô: registra este endereço no Telegram, com o segredo, e o menu de comandos.
-  if (req.method === "GET") {
-    const pedido = req.query?.configurar;
-    if (!segredo || !env.TELEGRAM_BOT_TOKEN || pedido !== segredo) {
+  const acaoAdmin = req.method === "POST" ? req.headers?.["x-preco-justo-acao"] : undefined;
+  if (acaoAdmin !== undefined) {
+    if (!segredo || req.headers?.["x-preco-justo-segredo"] !== segredo || !["diagnostico", "configurar"].includes(acaoAdmin)) {
       res.status(404).json({ ok: false });
       return;
     }
-    const base = String(env.APP_URL || APP_URL_PADRAO).replace(/\/+$/, "");
-    const webhook = await telegram(env.TELEGRAM_BOT_TOKEN, "setWebhook", {
-      url: `${base}/api/telegram`,
-      secret_token: segredo,
-      allowed_updates: ["message"],
-      drop_pending_updates: true,
-    });
-    await telegram(env.TELEGRAM_BOT_TOKEN, "setMyCommands", {
-      commands: [
-        { command: "start", description: "Como usar o assistente" },
-        { command: "ajuda", description: "Exemplos de mensagens" },
-      ],
-    });
-    res.status(200).json({ ok: !!webhook?.ok, descricao: webhook?.description || null, endereco: `${base}/api/telegram` });
+    if (acaoAdmin === "diagnostico") await diagnosticar(env, res);
+    else await configurar(env, segredo, res);
     return;
   }
 
