@@ -13,8 +13,10 @@ export function HorasParadasCard({ hp, dre, custoFixoPorHora }) {
   const t = useT();
   const idTitulo = useId();
   const pratica = hp.horasNaoProdutivas > 0.05;
-  // A conta fecha com a DRE quando a agenda cabe na capacidade prática.
-  const fechaComDRE = Math.abs(hp.lucroServicosAntesHorasParadas - hp.custoHorasParadas - dre.resultadoOperacional) < 0.05;
+  // A conta fecha com a DRE quando a agenda cabe na capacidade prática. Issue #109: a
+  // margem dos produtos de revenda também entra, porque não ocupa hora de cadeira.
+  const margemProdutos = Number(dre.margemContribuicaoProdutos) || 0;
+  const fechaComDRE = Math.abs(hp.lucroServicosAntesHorasParadas + margemProdutos - hp.custoHorasParadas - dre.resultadoOperacional) < 0.05;
   const largura = (h) => `${Math.max(0, Math.min(100, (h / hp.horasTotais) * 100))}%`;
   const faixas = [
     { nome: "Agenda planejada", horas: Math.min(hp.horasAgenda, hp.horasPraticas), cor: t.primary },
@@ -91,8 +93,14 @@ export function HorasParadasCard({ hp, dre, custoFixoPorHora }) {
           {fechaComDRE && (
             <p className="text-sm mt-3" style={{ color: t.text }}>
               Com as margens que você escolheu, os serviços deixam{" "}
-              <span className="font-num font-semibold">{fmtBRL(hp.lucroServicosAntesHorasParadas)}</span> no mês. As horas paradas levam{" "}
-              <span className="font-num font-semibold">{fmtBRL(hp.custoHorasParadas)}</span>, e sobra{" "}
+              <span className="font-num font-semibold">{fmtBRL(hp.lucroServicosAntesHorasParadas)}</span>
+              {margemProdutos !== 0 && (
+                <>
+                  {" "}
+                  e os produtos, <span className="font-num font-semibold">{fmtBRL(margemProdutos)}</span>,
+                </>
+              )}{" "}
+              no mês. As horas paradas levam <span className="font-num font-semibold">{fmtBRL(hp.custoHorasParadas)}</span>, e sobra{" "}
               <span className="font-num font-semibold">{fmtBRL(dre.resultadoOperacional)}</span>, o resultado da DRE.
             </p>
           )}

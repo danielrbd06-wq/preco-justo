@@ -6,6 +6,7 @@
 /* ======================================================================= */
 import { describe, expect, it } from "vitest";
 import {
+  ANEXO_I,
   ANEXO_III,
   ANEXO_V,
   aliquotaEfetiva,
@@ -14,6 +15,7 @@ import {
   calcularIndicadoresGerenciais,
   calcularParaExibicao,
   calcularPrecoMinimoPacote,
+  calcularProdutoRevenda,
   calcularReverso,
   calcularServico,
   calcularTaxaRecebimento,
@@ -50,6 +52,7 @@ import {
   taxaEfetiva,
   tetoMei,
   textoParteContasFixas,
+  totaisRevenda,
   ultimoPrecoPorConcorrente,
   vinculoDe,
 } from "./calculos.js";
@@ -1337,5 +1340,98 @@ describe("Issue #103: teto do MEI por ano", () => {
   it("faturamento vazio ou negativo conta como zero", () => {
     expect(situacaoTetoMei("", 2026)).toMatchObject({ faturamentoAnual: 0, nivel: "ok", pct: 0 });
     expect(situacaoTetoMei(-100, 2026).faturamentoAnual).toBe(0);
+  });
+});
+
+/* Issue #109: revenda de produtos pelo Anexo I e venda prevista na DRE. */
+describe("Issue #109: revenda pelo Anexo I e na DRE", () => {
+  const ndBase = { impostoRevendaPct: 4, taxaRecebimento: { pct: 3 } };
+
+  it("Anexo I conforme a LC 123/2006 (redação da LC 155/2016)", () => {
+    expect(ANEXO_I.map((f) => [f.limite, f.aliq, f.pd])).toEqual([
+      [180000, 0.04, 0],
+      [360000, 0.073, 5940],
+      [720000, 0.095, 13860],
+      [1800000, 0.107, 22500],
+      [3600000, 0.143, 87300],
+      [4800000, 0.19, 378000],
+    ]);
+    expect(aliquotaEfetiva(180000, ANEXO_I).aliqEfetiva).toBeCloseTo(0.04, 10);
+    expect(aliquotaEfetiva(360000, ANEXO_I).aliqEfetiva).toBeCloseTo(20340 / 360000, 10); // 5,65%
+    expect(aliquotaEfetiva(4800000, ANEXO_I).aliqEfetiva).toBeCloseTo(534000 / 4800000, 10); // 11,125%
+  });
+
+  it("o Negócio calcula o imposto da revenda só no Simples, com o mesmo RBT12 dos serviços", () => {
+    const d = gerarDadosExemplo();
+    const simples = computeNegocioDerivado({ ...d.negocio, regime: "simples", rbt12: "200000" });
+    expect(simples.impostoRevendaPct).toBeCloseTo((8660 / 200000) * 100, 10); // 4,33%
+    expect(simples.aliqInfoRevenda.faixaIdx).toBe(1);
+    expect(computeNegocioDerivado({ ...d.negocio, regime: "mei" }).impostoRevendaPct).toBe(0);
+    expect(computeNegocioDerivado({ ...d.negocio, regime: "" }).impostoRevendaPct).toBe(0);
+    expect(computeNegocioDerivado({ ...d.negocio, regime: "simples", rbt12: "5000000" }).impostoRevendaPct).toBe(0);
+  });
+
+  it("margem do produto desconta imposto e taxa média", () => {
+    const c = calcularProdutoRevenda({ precoVenda: 50, custoAquisicao: 20, vendasMes: 10 }, ndBase);
+    expect(c).toMatchObject({ preco: 50, custo: 20, margemBruta: 30, imposto: 2, taxa: 1.5, margemContribuicao: 26.5, vendasMes: 10 });
+    expect(c.margemBrutaPct).toBeCloseTo(60, 10);
+    expect(c.margemContribuicaoPct).toBeCloseTo(53, 10);
+    const semTaxa = calcularProdutoRevenda({ precoVenda: 50, custoAquisicao: 20 }, { impostoRevendaPct: 4, taxaRecebimento: null });
+    expect(semTaxa.taxa).toBe(0);
+    expect(semTaxa.margemContribuicao).toBe(28);
+    expect(calcularProdutoRevenda({ precoVenda: 0, custoAquisicao: 5, vendasMes: -3 }, null)).toMatchObject({
+      margemBrutaPct: 0,
+      margemContribuicaoPct: 0,
+      vendasMes: 0,
+    });
+  });
+
+  it("totais do mês somam só produtos com previsão de venda e preço", () => {
+    const t = totaisRevenda(
+      [
+        { precoVenda: 50, custoAquisicao: 20, vendasMes: 10 },
+        { precoVenda: 30, custoAquisicao: 10, vendasMes: 0 },
+        { precoVenda: 0, custoAquisicao: 10, vendasMes: 5 },
+      ],
+      ndBase,
+    );
+    expect(t).toEqual({ receita: 500, imposto: 20, cmv: 200, taxa: 15, margemContribuicao: 265, produtosComVenda: 1 });
+    expect(totaisRevenda(null, ndBase).produtosComVenda).toBe(0);
+  });
+
+  it("DRE: a venda prevista entra na receita, nos impostos e nos custos variáveis (CMV e taxa)", () => {
+    const d = gerarDadosExemplo();
+    const nd = computeNegocioDerivado(d.negocio);
+    const sc = comCalc(d.servicos, nd);
+    const sem = montarDRE(sc, nd);
+    const revenda = { receita: 500, imposto: 20, cmv: 200, taxa: 15 };
+    const com = montarDRE(sc, nd, revenda);
+    expect(sem.receitaProdutos).toBe(0);
+    expect(com.receitaServicos).toBeCloseTo(sem.receitaBruta, 8);
+    expect(com.receitaProdutos).toBe(500);
+    expect(com.receitaBruta).toBeCloseTo(sem.receitaBruta + 500, 8);
+    expect(com.impostos).toBeCloseTo(sem.impostos + 20, 8);
+    expect(com.custosVariaveisTotais).toBeCloseTo(sem.custosVariaveisTotais + 215, 8);
+    expect(com.cmvProdutos).toBe(200);
+    expect(com.margemContribuicaoProdutos).toBe(265);
+    expect(com.margemContribuicaoTotal).toBeCloseTo(sem.margemContribuicaoTotal + 265, 8);
+    expect(com.resultadoOperacional).toBeCloseTo(sem.resultadoOperacional + 265, 8);
+  });
+
+  it("indicadores e horas paradas continuam fechando com a margem dos produtos", () => {
+    const d = gerarDadosExemplo();
+    const nd = computeNegocioDerivado(d.negocio);
+    const sc = comCalc(d.servicos, nd);
+    const validos = sc.filter((x) => x.calc.status === "ok");
+    const sem = calcularIndicadoresGerenciais(validos, montarDRE(sc, nd), nd, d.negocio);
+    const dre = montarDRE(sc, nd, { receita: 500, imposto: 20, cmv: 200, taxa: 15 });
+    const com = calcularIndicadoresGerenciais(validos, dre, nd, d.negocio);
+    expect(com.margemContribuicaoPonderada).toBeCloseTo(sem.margemContribuicaoPonderada + 265 / sem.somaAtendimentosMix, 8);
+    expect(com.pontoEquilibrioMix).toBeLessThan(sem.pontoEquilibrioMix);
+    const hp = calcularHorasParadas(validos, nd);
+    expect(hp.lucroServicosAntesHorasParadas + dre.margemContribuicaoProdutos - hp.custoHorasParadas).toBeCloseTo(
+      dre.resultadoOperacional,
+      8,
+    );
   });
 });

@@ -109,6 +109,7 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 | 32 | Três bases de capacidade: total (tamanho do negócio), prática (total menos o "tempo em que não dá para atender", campo novo `tempoNaoProdutivoPct`, vazio = 0%) como base do custo fixo por hora, e agenda planejada; "custo das horas paradas" (`calcularHorasParadas`) na DRE, no cartão "Agenda e horas paradas" e no modo simples; preço da agenda de hoje (`precoComAgendaDeHoje`) só como alerta na Calculadora (Issue #81) | ✅ Implementado (`docs/issue-81-issue-e-pr.md`) |
 | 33 | Acessibilidade ao editar um serviço salvo: rótulo no valor de cada custo variável (`CampoMoeda` com `rotulo`) e no nome do item; rosca "Pra onde vai cada real" fora do leitor de tela e sem parada de foco (a legenda traz os números); teste de acessibilidade cobre a edição (Issue #100) | ✅ Implementado (`docs/issue-100-issue-e-pr.md`) |
 | 34 | Teto do MEI por ano com a LC 238/2026 (`TETOS_MEI`, `tetoMei`, `situacaoTetoMei`): aviso no Painel (discreto, amarelo a partir de 80%, vermelho acima do teto) e teto do ano no Negócio (Issue #103); boas-vindas do robô pede para cobrir nome, CPF e endereço na foto da nota e o aviso cita clientes, CPF e comprovantes (Issue #104); `robots.txt` e `sitemap.xml` em `public/` (Issue #108) | ✅ Implementado (`docs/issue-103-104-108-issue-e-pr.md`) |
+| 35 | Revenda de produtos pelo Anexo I (`ANEXO_I`, `nd.impostoRevendaPct`) e margem do produto com imposto e taxa média (`calcularProdutoRevenda`) no Estoque (Issue #109); "Vendas por mês (estimativa)" em cada produto e venda prevista na DRE do Painel (`totaisRevenda`, `montarDRE(…, revenda)`), com reflexo no ponto de equilíbrio, nas horas paradas, no teto do MEI, na planilha e no memorial (Issue #111) | ✅ Implementado (`docs/issue-109-111-issue-e-pr.md`) |
 
 ### Esteira de qualidade (Bloco 8) — vale para toda mudança
 - **Toda conta nova ou alterada vai para `src/calculos.js`, com teste em `src/calculos.test.js`.** Os valores esperados devem ser conferidos à mão e explicados no teste. Caminhos de dado faltando ou zerado também ganham teste (bloco "casos-limite"). Piso de cobertura de `calculos.js`, `copiaSeguranca.js` e `termos.js` (Bloco 15): **95% das linhas, 90% das funções e 85% dos ramos**; abaixo disso, a verificação falha.
@@ -190,10 +191,16 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 - Custo das horas paradas = (horas práticas − horas da agenda) × custo fixo por hora (`calcularHorasParadas`). Soma do lucro dos serviços − esse custo = resultado da DRE. Na DRE ele é detalhe dos custos fixos ("dos quais…"), sem mudar o formato da DRE de contribuição.
 - A trava de jornada da Calculadora confere a capacidade prática, não a total.
 
+### Revenda de produtos (Issues #109 e #111)
+- Revenda é comércio: no Simples vai para o **Anexo I** (LC 123/2006, art. 18, § 4º, I), com o mesmo RBT12 dos serviços. A tabela `ANEXO_I` foi conferida no Planalto. No MEI, o imposto está no DAS fixo.
+- A margem do produto desconta o imposto do Anexo I e a taxa média de recebimento do Negócio (só quando as formas de pagamento estão completas).
+- A DRE do Painel recebe a venda prevista de produtos (`vendasMes` × preço). A receita entra na receita bruta, o imposto nos impostos, e o CMV e a taxa nos custos variáveis. O ponto de equilíbrio em atendimentos soma a margem dos produtos por atendimento (mix constante).
+- Os produtos são lidos por `src/produtosRevenda.js`, usado pelo Estoque e pelo Painel. Os fechamentos de meses passados ainda não incluem produtos.
+
 ### Teto do MEI (Issue #103)
 - `TETOS_MEI` em `src/calculos.js` segue a LC 123/2006, art. 18-A, §1º, com a LC 238/2026: R$ 81.000 até 2026, R$ 110.000 em 2027, R$ 140.000 a partir de 2028. **Quando a lei mudar, atualize só essa tabela** (e a pergunta `teto-mei` da FAQ).
 - O ano vem da data do aparelho. Nos testes de navegador, fixe o relógio com `page.clock.setFixedTime`.
-- O Painel compara (receita bruta do mês + aluguel de cadeira) × 12 com o teto do ano. A venda de produtos do Estoque ainda não entra (ver #109).
+- O Painel compara (receita bruta do mês + aluguel de cadeira) × 12 com o teto do ano. A venda de produtos entra pela previsão de vendas do Estoque (#111).
 
 ### Formas de pagamento e taxa média de recebimento (Bloco 5)
 - `n.recebimento` guarda, por forma (`FORMAS_PAGAMENTO`: `dinheiro`, `pix`, `debito`, `credito`, `parcelado`), `participacaoPct` (parte das vendas) e `taxaPct`. Dinheiro não tem taxa. **Nenhuma taxa vem preenchida**: cada maquininha e banco cobra diferente; o número vem do extrato do usuário.

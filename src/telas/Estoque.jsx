@@ -1,10 +1,11 @@
 import { AlertTriangle, ChevronDown, Package, Pencil, PiggyBank, Plus, Save, Trash2, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { excluirComFallback, lerComFallback, listarComFallback, salvarComFallback, uid } from "../armazenamento.js";
-import { fmtBRL, fmtPct, N } from "../calculos.js";
+import { calcularProdutoRevenda, fmtBRL, fmtPct, N, totaisRevenda } from "../calculos.js";
 import { SkeletonCard, useToast } from "../componentes/base.jsx";
-import { CAMPO, Campo, CampoMoeda, CampoNumero } from "../componentes/campos.jsx";
+import { Ajuda, CAMPO, Campo, CampoMoeda, CampoNumero } from "../componentes/campos.jsx";
 import { AvisoRascunhoRecuperado, useRascunho } from "../componentes/salvamento.jsx";
+import { lerProdutosRevenda } from "../produtosRevenda.js";
 import { useT } from "../tema.js";
 
 /* ======================================================================= */
@@ -48,7 +49,32 @@ function CardResumoEstoque({ icon: Icon, label, valor, sub, cor }) {
 const PREFIXO_RASCUNHO_PRODUTO = "rascunho:estoque:produto:";
 const PREFIXO_RASCUNHO_MOVIMENTO = "rascunho:estoque:movimento:";
 
-function FormularioProdutoRevenda({ produtoExistente, onSalvar, onCancelar }) {
+/* Issue #109: de onde vêm o imposto e a taxa que saem da margem do produto. */
+function NotaRevenda({ nd, regime }) {
+  const t = useT();
+  const imposto =
+    regime === "simples"
+      ? nd?.aliqInfoRevenda
+        ? `No Simples, a revenda paga imposto pelo Anexo I (comércio): ${fmtPct(nd.impostoRevendaPct, 2)} com o faturamento dos últimos 12 meses informado no Negócio.`
+        : "Com faturamento acima do limite do Simples, confira o imposto da revenda com seu contador."
+      : regime === "mei"
+        ? "No MEI, o imposto da revenda já está no DAS fixo, e as vendas contam para o teto do MEI."
+        : "Escolha o regime tributário no Negócio para o app descontar o imposto da revenda.";
+  const taxa = nd?.taxaRecebimento
+    ? `Taxa média de recebimento: ${fmtPct(nd.taxaRecebimento.pct, 2)}.`
+    : "Informe as formas de pagamento no Negócio para descontar a taxa da maquininha.";
+  return (
+    <p className="text-[11px]" style={{ color: t.textMuted }}>
+      {imposto} {taxa}
+      <Ajuda
+        faq="revenda-anexo-i"
+        texto="Revenda de produtos é comércio: no Simples, paga pelo Anexo I, diferente do Anexo III dos serviços."
+      />
+    </p>
+  );
+}
+
+function FormularioProdutoRevenda({ produtoExistente, nd, regime, onSalvar, onCancelar }) {
   const t = useT();
   const [nome, setNome] = useState(produtoExistente?.nome ?? "");
   const [sku, setSku] = useState(produtoExistente?.sku ?? "");
@@ -56,10 +82,11 @@ function FormularioProdutoRevenda({ produtoExistente, onSalvar, onCancelar }) {
   const [precoVenda, setPrecoVenda] = useState(produtoExistente?.precoVenda ?? "");
   const [estoqueMinimo, setEstoqueMinimo] = useState(produtoExistente?.estoqueMinimo ?? "");
   const [saldoInicial, setSaldoInicial] = useState(String(produtoExistente?.saldoAtual ?? "0"));
+  const [vendasMes, setVendasMes] = useState(produtoExistente?.vendasMes ? String(produtoExistente.vendasMes) : "");
   // Rascunho (Bloco 13): produto novo ou edição de um produto.
   const { recuperado, descartar } = useRascunho(
     PREFIXO_RASCUNHO_PRODUTO + (produtoExistente?.id || "novo"),
-    { nome, sku, custoAquisicao, precoVenda, estoqueMinimo, saldoInicial },
+    { nome, sku, custoAquisicao, precoVenda, estoqueMinimo, saldoInicial, vendasMes },
     {
       aoRecuperar: (d) => {
         setNome(d.nome ?? "");
@@ -68,13 +95,13 @@ function FormularioProdutoRevenda({ produtoExistente, onSalvar, onCancelar }) {
         setPrecoVenda(d.precoVenda ?? "");
         setEstoqueMinimo(d.estoqueMinimo ?? "");
         setSaldoInicial(d.saldoInicial ?? "0");
+        setVendasMes(d.vendasMes ?? "");
         return true;
       },
     },
   );
 
-  const margemUnitaria = N(precoVenda) - N(custoAquisicao);
-  const margemPct = N(precoVenda) > 0 ? (margemUnitaria / N(precoVenda)) * 100 : 0;
+  const conta = calcularProdutoRevenda({ precoVenda, custoAquisicao }, nd);
   const valido = nome.trim().length > 0 && N(precoVenda) > 0;
 
   const salvar = () => {
@@ -87,6 +114,7 @@ function FormularioProdutoRevenda({ produtoExistente, onSalvar, onCancelar }) {
       precoVenda: N(precoVenda),
       estoqueMinimo: N(estoqueMinimo),
       saldoAtual: produtoExistente ? produtoExistente.saldoAtual : N(saldoInicial),
+      vendasMes: Math.max(0, N(vendasMes)),
       criadoEm: produtoExistente?.criadoEm ?? Date.now(),
       editadoEm: Date.now(),
     });
@@ -132,11 +160,27 @@ function FormularioProdutoRevenda({ produtoExistente, onSalvar, onCancelar }) {
             <CampoNumero value={saldoInicial} onChange={setSaldoInicial} placeholder="0" />
           </Campo>
         )}
+        <Campo
+          label="Vendas por mês (estimativa)"
+          ajuda="Quantas unidades você espera vender por mês. Entra na DRE do Painel, com o custo dos produtos vendidos."
+        >
+          <CampoNumero value={vendasMes} onChange={setVendasMes} placeholder="0" />
+        </Campo>
       </div>
       {N(precoVenda) > 0 && (
-        <p className="text-[11px]" style={{ color: t.textMuted }}>
-          Margem unitária: <strong style={{ color: t.text }}>{fmtBRL(margemUnitaria)}</strong> ({fmtPct(margemPct)})
-        </p>
+        <div className="space-y-1 text-[11px]" style={{ color: t.textMuted }}>
+          <p>
+            Margem bruta (preço − custo): <strong style={{ color: t.text }}>{fmtBRL(conta.margemBruta)}</strong> (
+            {fmtPct(conta.margemBrutaPct)})
+          </p>
+          {(conta.imposto > 0 || conta.taxa > 0) && (
+            <p>
+              Depois do imposto e da taxa: <strong style={{ color: t.text }}>{fmtBRL(conta.margemContribuicao)}</strong> (
+              {fmtPct(conta.margemContribuicaoPct)})
+            </p>
+          )}
+          <NotaRevenda nd={nd} regime={regime} />
+        </div>
       )}
       <div className="flex gap-2">
         <button
@@ -279,14 +323,16 @@ function FormularioMovimento({ produto, onSalvar, onCancelar }) {
   );
 }
 
-function CardProdutoRevenda({ produto, onEditar, onExcluir, onMovimentar, movimentandoInicial = false }) {
+function CardProdutoRevenda({ produto, nd, onEditar, onExcluir, onMovimentar, movimentandoInicial = false }) {
   const t = useT();
   const [confirmando, setConfirmando] = useState(false);
   const [movimentando, setMovimentando] = useState(movimentandoInicial);
   const status = statusEstoque(produto.saldoAtual, produto.estoqueMinimo);
   const cor = corStatusEstoque(t, status);
   const labelStatus = status === "critico" ? "ruptura" : status === "atencao" ? "atenção" : "saudável";
-  const margemUnitaria = produto.precoVenda - produto.custoAquisicao;
+  // Issue #109: margem depois do imposto do Anexo I e da taxa média, quando houver.
+  const conta = calcularProdutoRevenda(produto, nd);
+  const descontaImpostoOuTaxa = conta.imposto > 0 || conta.taxa > 0;
 
   return (
     <div
@@ -336,11 +382,22 @@ function CardProdutoRevenda({ produto, onEditar, onExcluir, onMovimentar, movime
             <p className="text-[10px]" style={{ color: t.textMuted }}>
               Margem/un.
             </p>
-            <p className="font-num text-sm font-medium" style={{ color: margemUnitaria >= 0 ? t.successText : t.danger }}>
-              {fmtBRL(margemUnitaria)}
+            <p className="font-num text-sm font-medium" style={{ color: conta.margemContribuicao >= 0 ? t.successText : t.danger }}>
+              {fmtBRL(conta.margemContribuicao)}
             </p>
+            {descontaImpostoOuTaxa && (
+              <p className="text-[10px]" style={{ color: t.textMuted }}>
+                descontados imposto e taxa
+              </p>
+            )}
           </div>
         </div>
+        {conta.vendasMes > 0 && (
+          <p className="text-[11px] mt-2" style={{ color: t.textMuted }}>
+            Previsão: <span className="font-num">{conta.vendasMes}</span> por mês, com{" "}
+            <span className="font-num">{fmtBRL(conta.margemContribuicao * conta.vendasMes)}</span> de margem no mês.
+          </p>
+        )}
         <div className="flex gap-2 mt-3 items-center">
           <button
             type="button"
@@ -547,7 +604,7 @@ function EstoqueInsumosInternos({ negocio, onSalvarNegocio }) {
   );
 }
 
-export default function Estoque({ negocio, onSalvarNegocio }) {
+export default function Estoque({ negocio, nd, onSalvarNegocio }) {
   const t = useT();
   const [produtos, setProdutos] = useState(null);
   const [movimentos, setMovimentos] = useState([]);
@@ -558,18 +615,7 @@ export default function Estoque({ negocio, onSalvarNegocio }) {
 
   const carregar = useCallback(async () => {
     try {
-      const chavesP = await listarComFallback("produto-revenda:");
-      const produtosCarregados = await Promise.all(
-        chavesP.map(async (k) => {
-          const v = await lerComFallback(k);
-          try {
-            return v ? JSON.parse(v) : null;
-          } catch {
-            return null;
-          }
-        }),
-      );
-      const lista = produtosCarregados.filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome));
+      const lista = await lerProdutosRevenda();
       // Havia produto ou movimentação sendo digitados? Reabre o formulário (Bloco 13).
       const rascunhos = await listarComFallback("rascunho:estoque:");
       const produtosEmRascunho = rascunhos
@@ -640,6 +686,7 @@ export default function Estoque({ negocio, onSalvarNegocio }) {
     );
   }
 
+  const totalRevenda = totaisRevenda(produtos, nd);
   const valorTotalInvestido = produtos.reduce((s, p) => s + p.saldoAtual * p.custoAquisicao, 0);
   const itensAbaixoMinimo = produtos.filter((p) => statusEstoque(p.saldoAtual, p.estoqueMinimo) !== "ok").length;
 
@@ -689,9 +736,21 @@ export default function Estoque({ negocio, onSalvarNegocio }) {
           )}
         </div>
 
+        {/* Issue #109: o que a venda prevista leva para a DRE do Painel. */}
+        {totalRevenda.produtosComVenda > 0 && (
+          <p className="text-xs mb-3" style={{ color: t.textMuted }}>
+            Vendas previstas no mês: <span className="font-num font-medium">{fmtBRL(totalRevenda.receita)}</span> de receita e{" "}
+            <span className="font-num font-medium">{fmtBRL(totalRevenda.margemContribuicao)}</span> de margem, que entram na DRE do Painel.
+          </p>
+        )}
         {criandoProduto && (
           <div className="mb-3">
-            <FormularioProdutoRevenda onSalvar={salvarProduto} onCancelar={() => setCriandoProduto(false)} />
+            <FormularioProdutoRevenda
+              nd={nd}
+              regime={negocio?.regime}
+              onSalvar={salvarProduto}
+              onCancelar={() => setCriandoProduto(false)}
+            />
           </div>
         )}
 
@@ -703,11 +762,19 @@ export default function Estoque({ negocio, onSalvarNegocio }) {
           <div className="grid gap-3 sm:grid-cols-2">
             {produtos.map((p) =>
               editandoId === p.id ? (
-                <FormularioProdutoRevenda key={p.id} produtoExistente={p} onSalvar={salvarProduto} onCancelar={() => setEditandoId(null)} />
+                <FormularioProdutoRevenda
+                  key={p.id}
+                  produtoExistente={p}
+                  nd={nd}
+                  regime={negocio?.regime}
+                  onSalvar={salvarProduto}
+                  onCancelar={() => setEditandoId(null)}
+                />
               ) : (
                 <CardProdutoRevenda
                   key={p.id}
                   produto={p}
+                  nd={nd}
                   movimentandoInicial={movimentosEmRascunho.includes(p.id)}
                   onEditar={() => setEditandoId(p.id)}
                   onExcluir={() => excluirProduto(p.id, p.nome)}

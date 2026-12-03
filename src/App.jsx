@@ -475,7 +475,7 @@ function App({ onSair, nomeEstabelecimento, perguntarSessaoNova = false } = {}) 
                           onEditarServico={editarServico}
                         />
                       )}
-                      {tab === "estoque" && <Estoque negocio={negocio} onSalvarNegocio={salvarNegocio} />}
+                      {tab === "estoque" && <Estoque negocio={negocio} nd={nd} onSalvarNegocio={salvarNegocio} />}
                       {tab === "observatorio" && <Observatorio servicos={servicos} nd={nd} cidadePerfil={negocio?.perfil?.cidade} />}
                       {tab === "faq" && <Faq alvo={faqAlvo} aceite={aceite} onAbrirDocumento={setDocumentoLegal} />}
                     </Suspense>

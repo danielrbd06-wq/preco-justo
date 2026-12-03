@@ -14,17 +14,27 @@ export function DRECard({ dre, origem = "projecao", mesLabel, horasParadas = nul
   const t = useT();
   // Bloco 11: com parceiros, começa no valor cobrado e desconta a cota-parte.
   const comParceiros = N(dre.cotaParteParceiros) > 0;
+  const comProdutos = N(dre.receitaProdutos) > 0;
   const linhas = [
     ...(comParceiros
       ? [
           { label: "Valor cobrado dos clientes", valor: dre.valorCobrado },
           { label: "(–) Cota-parte repassada aos parceiros", valor: -dre.cotaParteParceiros },
+          ...(comProdutos ? [{ label: "(+) Venda de produtos (revenda)", valor: dre.receitaProdutos }] : []),
         ]
       : []),
     { label: comParceiros ? "= Receita bruta do salão" : "Receita bruta", valor: dre.receitaBruta, forte: true },
+    // Issue #109: venda prevista de produtos de revenda, com o custo dos produtos vendidos.
+    ...(comProdutos && !comParceiros
+      ? [
+          { label: "de serviços", valor: dre.receitaServicos, detalhe: true },
+          { label: "de produtos (revenda)", valor: dre.receitaProdutos, detalhe: true },
+        ]
+      : []),
     { label: "(–) Impostos sobre vendas", valor: -dre.impostos },
     { label: "= Receita líquida", valor: dre.receitaLiquida, sub: true },
     { label: "(–) Custos variáveis totais", valor: -dre.custosVariaveisTotais },
+    ...(N(dre.cmvProdutos) > 0 ? [{ label: "dos quais, custo dos produtos vendidos", valor: -dre.cmvProdutos, detalhe: true }] : []),
     { label: "= Margem de contribuição", valor: dre.margemContribuicaoTotal, sub: true },
     { label: "(–) Custos fixos (incl. pró-labore)", valor: -dre.custosFixos },
     ...(horasParadas && horasParadas.custoHorasParadas > 0.005

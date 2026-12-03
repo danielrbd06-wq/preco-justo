@@ -35,12 +35,14 @@ import {
   situacaoTetoMei,
   taxaEfetiva,
   textoParteContasFixas,
+  totaisRevenda,
 } from "../../calculos.js";
 import { CaixaSemaforo, Girando, SkeletonCard, useAcaoComProgresso, useToast } from "../../componentes/base.jsx";
 import { FaqLinkContext, useBalaoAncorado } from "../../componentes/campos.jsx";
 import { GraficoRoscaPreco } from "../../componentes/GraficoRoscaPreco.jsx";
 import { useModoApp } from "../../modoApp.js";
 import { anexarAbasObservatorio, carregarXLSX, lerDadosObservatorio } from "../../planilhas.js";
+import { lerProdutosRevenda } from "../../produtosRevenda.js";
 import { useT } from "../../tema.js";
 import { AvisoTetoMei } from "./AvisoTetoMei.jsx";
 import { DRECard } from "./DRECard.jsx";
@@ -61,6 +63,13 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
   const { simples } = useModoApp();
   const [sazonalidade, setSazonalidade] = useState(Array(12).fill(100));
   const [fechamentos, setFechamentos] = useState(null);
+  // Issue #109: produtos de revenda do Estoque, para a venda prevista entrar na DRE.
+  const [produtosRevenda, setProdutosRevenda] = useState([]);
+  useEffect(() => {
+    lerProdutosRevenda()
+      .then(setProdutosRevenda)
+      .catch(() => setProdutosRevenda([]));
+  }, []);
   const { show, node: toastNode } = useToast();
 
   // window.print() chamado direto e de forma SÍNCRONA dentro do clique — não
@@ -182,10 +191,10 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
   }
 
   const servicosValidos = servicosCalc.filter((s) => s.calc.status === "ok");
-  const dre = montarDRE(servicosCalc, nd);
+  const dre = montarDRE(servicosCalc, nd, totaisRevenda(produtosRevenda, nd));
   // Issue #81: horas da agenda × capacidade e o custo das horas paradas.
   const horasParadas = calcularHorasParadas(servicosValidos, nd);
-  // Issue #103: no MEI, faturamento planejado (serviços + aluguel de cadeira) × 12 contra o teto do ano.
+  // Issue #103: no MEI, faturamento planejado (serviços, produtos e aluguel de cadeira) × 12 contra o teto do ano.
   const situacaoMei =
     negocio.regime === "mei" && servicosValidos.length > 0
       ? situacaoTetoMei(dre.receitaBruta + dre.aluguelRecebido, new Date().getFullYear())
@@ -221,12 +230,20 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
         ? [
             ["Valor cobrado dos clientes", dre.valorCobrado],
             ["(-) Cota-parte repassada aos parceiros", -dre.cotaParteParceiros],
+            ...(dre.receitaProdutos > 0 ? [["(+) Venda de produtos (revenda)", dre.receitaProdutos]] : []),
           ]
         : []),
       [dre.cotaParteParceiros > 0 ? "= Receita bruta do salão" : "Receita bruta", dre.receitaBruta],
+      ...(dre.receitaProdutos > 0 && !(dre.cotaParteParceiros > 0)
+        ? [
+            ["    de serviços", dre.receitaServicos],
+            ["    de produtos (revenda)", dre.receitaProdutos],
+          ]
+        : []),
       ["(-) Impostos sobre vendas", -dre.impostos],
       ["= Receita líquida", dre.receitaLiquida],
       ["(-) Custos variáveis totais", -dre.custosVariaveisTotais],
+      ...(dre.cmvProdutos > 0 ? [["    dos quais, custo dos produtos vendidos", -dre.cmvProdutos]] : []),
       ["= Margem de contribuição", dre.margemContribuicaoTotal],
       ["(-) Custos fixos (incl. pró-labore)", -dre.custosFixos],
       ...(horasParadas?.custoHorasParadas > 0.005
@@ -446,7 +463,7 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
           <p className="text-[11px]" style={{ color: t.textMuted }}>
             Recalculado com as configurações atuais do Negócio — mude um custo fixo ou o regime tributário e tudo aqui se atualiza sozinho.
           </p>
-          {situacaoMei && <AvisoTetoMei situacao={situacaoMei} />}
+          {situacaoMei && <AvisoTetoMei situacao={situacaoMei} comProdutos={dre.receitaProdutos > 0} />}
           {simples ? (
             <ResumoSimples
               dre={dre}
@@ -951,12 +968,20 @@ function MemorialCalculo({
               ? [
                   ["Valor cobrado dos clientes", dre.valorCobrado, false],
                   ["(–) Cota-parte repassada aos parceiros", -dre.cotaParteParceiros, false],
+                  ...(dre.receitaProdutos > 0 ? [["(+) Venda de produtos (revenda)", dre.receitaProdutos, false]] : []),
                 ]
               : []),
             [dre.cotaParteParceiros > 0 ? "= Receita bruta do salão" : "Receita bruta", dre.receitaBruta, true],
+            ...(dre.receitaProdutos > 0 && !(dre.cotaParteParceiros > 0)
+              ? [
+                  ["de serviços", dre.receitaServicos, false],
+                  ["de produtos (revenda)", dre.receitaProdutos, false],
+                ]
+              : []),
             ["(–) Impostos sobre vendas", -dre.impostos, false],
             ["= Receita líquida", dre.receitaLiquida, true],
             ["(–) Custos variáveis totais", -dre.custosVariaveisTotais, false],
+            ...(dre.cmvProdutos > 0 ? [["dos quais, custo dos produtos vendidos", -dre.cmvProdutos, false]] : []),
             ["= Margem de contribuição", dre.margemContribuicaoTotal, true],
             ["(–) Custos fixos (incl. pró-labore)", -dre.custosFixos, false],
             ...(dre.aluguelRecebido > 0 ? [["(+) Aluguel de cadeiras recebido", dre.aluguelRecebido, false]] : []),
