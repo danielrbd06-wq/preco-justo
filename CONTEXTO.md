@@ -108,6 +108,7 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 | 31 | Exemplo com a equipe (Ana e Bia, 30%, 115 atendimentos), título, descrição e prévia do link (Open Graph, `public/og-preco-justo.jpg`), plural de "profissionais", busca "Buscar serviço", depreciação genérica para quem começa do zero e FAQ em 12 px (Issues #86, #92 e #94) | ✅ Implementado (`docs/issue-86-92-94-issue-e-pr.md`) |
 | 32 | Três bases de capacidade: total (tamanho do negócio), prática (total menos o "tempo em que não dá para atender", campo novo `tempoNaoProdutivoPct`, vazio = 0%) como base do custo fixo por hora, e agenda planejada; "custo das horas paradas" (`calcularHorasParadas`) na DRE, no cartão "Agenda e horas paradas" e no modo simples; preço da agenda de hoje (`precoComAgendaDeHoje`) só como alerta na Calculadora (Issue #81) | ✅ Implementado (`docs/issue-81-issue-e-pr.md`) |
 | 33 | Acessibilidade ao editar um serviço salvo: rótulo no valor de cada custo variável (`CampoMoeda` com `rotulo`) e no nome do item; rosca "Pra onde vai cada real" fora do leitor de tela e sem parada de foco (a legenda traz os números); teste de acessibilidade cobre a edição (Issue #100) | ✅ Implementado (`docs/issue-100-issue-e-pr.md`) |
+| 34 | Teto do MEI por ano com a LC 238/2026 (`TETOS_MEI`, `tetoMei`, `situacaoTetoMei`): aviso no Painel (discreto, amarelo a partir de 80%, vermelho acima do teto) e teto do ano no Negócio (Issue #103); boas-vindas do robô pede para cobrir nome, CPF e endereço na foto da nota e o aviso cita clientes, CPF e comprovantes (Issue #104); `robots.txt` e `sitemap.xml` em `public/` (Issue #108) | ✅ Implementado (`docs/issue-103-104-108-issue-e-pr.md`) |
 
 ### Esteira de qualidade (Bloco 8) — vale para toda mudança
 - **Toda conta nova ou alterada vai para `src/calculos.js`, com teste em `src/calculos.test.js`.** Os valores esperados devem ser conferidos à mão e explicados no teste. Caminhos de dado faltando ou zerado também ganham teste (bloco "casos-limite"). Piso de cobertura de `calculos.js`, `copiaSeguranca.js` e `termos.js` (Bloco 15): **95% das linhas, 90% das funções e 85% dos ramos**; abaixo disso, a verificação falha.
@@ -188,6 +189,11 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 - **Nunca use a agenda como base do preço.** Preço sobre a agenda quase dobra (escova R$ 50,16 → R$ 88,19), esvazia a agenda e sobe de novo. Ele aparece só como alerta (`precoComAgendaDeHoje`, `AlertaAgendaCard`).
 - Custo das horas paradas = (horas práticas − horas da agenda) × custo fixo por hora (`calcularHorasParadas`). Soma do lucro dos serviços − esse custo = resultado da DRE. Na DRE ele é detalhe dos custos fixos ("dos quais…"), sem mudar o formato da DRE de contribuição.
 - A trava de jornada da Calculadora confere a capacidade prática, não a total.
+
+### Teto do MEI (Issue #103)
+- `TETOS_MEI` em `src/calculos.js` segue a LC 123/2006, art. 18-A, §1º, com a LC 238/2026: R$ 81.000 até 2026, R$ 110.000 em 2027, R$ 140.000 a partir de 2028. **Quando a lei mudar, atualize só essa tabela** (e a pergunta `teto-mei` da FAQ).
+- O ano vem da data do aparelho. Nos testes de navegador, fixe o relógio com `page.clock.setFixedTime`.
+- O Painel compara (receita bruta do mês + aluguel de cadeira) × 12 com o teto do ano. A venda de produtos do Estoque ainda não entra (ver #109).
 
 ### Formas de pagamento e taxa média de recebimento (Bloco 5)
 - `n.recebimento` guarda, por forma (`FORMAS_PAGAMENTO`: `dinheiro`, `pix`, `debito`, `credito`, `parcelado`), `participacaoPct` (parte das vendas) e `taxaPct`. Dinheiro não tem taxa. **Nenhuma taxa vem preenchida**: cada maquininha e banco cobra diferente; o número vem do extrato do usuário.

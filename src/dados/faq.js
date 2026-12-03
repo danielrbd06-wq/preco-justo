@@ -333,6 +333,35 @@ export const FAQ_DADOS = [
           },
         ],
       },
+      {
+        id: "teto-mei",
+        pergunta: "Qual é o teto de faturamento do MEI, e o que muda com a lei nova?",
+        blocos: [
+          {
+            tipo: "texto",
+            texto: `O MEI só pode faturar até um limite por ano, somando tudo o que o negócio recebe: serviços, venda de produtos e aluguel de cadeira. A Lei Complementar nº 238, de 21 de outubro de 2026, aumentou esse limite em etapas:`,
+          },
+          {
+            tipo: "lista",
+            itens: [
+              { titulo: "Até 2026", texto: `R$ 81.000 por ano, média de R$ 6.750 por mês.` },
+              { titulo: "Em 2027", texto: `R$ 110.000 por ano, média de R$ 9.166,67 por mês (regra de transição da lei).` },
+              {
+                titulo: "A partir de 2028",
+                texto: `R$ 140.000 por ano, média de R$ 11.666,67 por mês, condicionado à previsão orçamentária prevista na lei.`,
+              },
+            ],
+          },
+          {
+            tipo: "texto",
+            texto: `Quem abre o MEI no meio do ano tem um teto proporcional: a média mensal vezes os meses de atividade. Passar do teto tira o negócio do MEI. Se o excesso for de até 20%, a mudança vale a partir do ano seguinte, com imposto sobre o excesso; acima disso, vale desde o começo do ano em que passou. Antes de chegar lá, converse com seu contador.`,
+          },
+          {
+            tipo: "texto",
+            texto: `No Painel, o app multiplica por 12 o faturamento planejado do mês (serviços e aluguel de cadeira) e compara com o teto do ano: o aviso fica amarelo a partir de 80% do teto e vermelho acima dele. A venda de produtos do Estoque ainda não entra nessa conta.`,
+          },
+        ],
+      },
     ],
   },
   {
@@ -542,7 +571,7 @@ export const FAQ_DADOS = [
           },
           {
             tipo: "texto",
-            texto: `Privacidade: o robô não guarda suas mensagens, e os números vão pelo link direto para o seu celular. Mas a conversa fica guardada no Telegram, como qualquer conversa, e, nesta fase de teste, a IA que entende áudio e foto é a gratuita do Google, que pode usar o conteúdo para melhorar os próprios produtos. Por isso, use só dados de exemplo e não mande nomes, telefones ou documentos pessoais. Para apagar a conversa, mande /start novo ao robô. Os detalhes estão no Aviso de Privacidade, item 4.`,
+            texto: `Privacidade: o robô não guarda suas mensagens, e os números vão pelo link direto para o seu celular. Mas a conversa fica guardada no Telegram, como qualquer conversa, e, nesta fase de teste, a IA que entende áudio e foto é a gratuita do Google, que pode usar o conteúdo para melhorar os próprios produtos. Por isso, use só dados de exemplo e não mande nomes ou telefones de clientes, CPF, comprovantes de pagamento nem documentos com dados pessoais. Se mandar a foto de uma nota de compra, cubra antes o nome, o CPF e o endereço de quem comprou. Para apagar a conversa, mande /start novo ao robô. Os detalhes estão no Aviso de Privacidade, item 4.`,
           },
           {
             tipo: "exemplo",

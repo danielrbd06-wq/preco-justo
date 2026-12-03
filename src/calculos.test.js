@@ -44,8 +44,11 @@ import {
   precoComAgendaDeHoje,
   precoUnitarioItem,
   receitaDoSalao,
+  situacaoTetoMei,
   TEMPO_NAO_PRODUTIVO_MAX_PCT,
+  TETOS_MEI,
   taxaEfetiva,
+  tetoMei,
   textoParteContasFixas,
   ultimoPrecoPorConcorrente,
   vinculoDe,
@@ -1283,5 +1286,56 @@ describe("Issue #81: capacidade prática e custo das horas paradas", () => {
     expect(fmtHoras(416)).toBe("416 h");
     expect(fmtHoras(193.64)).toBe("193,6 h");
     expect(fmtHoras(Number.NaN)).toBe("0 h");
+  });
+});
+
+/* Issue #103: teto do MEI por ano, com a LC 238/2026 (21/10/2026). */
+describe("Issue #103: teto do MEI por ano", () => {
+  it("R$ 81 mil até 2026, R$ 110 mil em 2027 e R$ 140 mil a partir de 2028", () => {
+    expect(tetoMei(2018)).toBe(81000);
+    expect(tetoMei(2026)).toBe(81000);
+    expect(tetoMei(2027)).toBe(110000);
+    expect(tetoMei(2028)).toBe(140000);
+    expect(tetoMei(2040)).toBe(140000);
+    expect(TETOS_MEI.at(-1).ateAno).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("média mensal do teto (base do teto proporcional de quem abre no meio do ano)", () => {
+    expect(situacaoTetoMei(0, 2026).mediaMensal).toBe(6750);
+    expect(situacaoTetoMei(0, 2027).mediaMensal).toBeCloseTo(9166.67, 2);
+    expect(situacaoTetoMei(0, 2028).mediaMensal).toBeCloseTo(11666.67, 2);
+  });
+
+  it("fronteiras em 2026: amarelo em exatamente 80%, ainda cabe em exatamente o teto, vermelho acima", () => {
+    expect(situacaoTetoMei(5399.99, 2026).nivel).toBe("ok"); // R$ 64.799,88
+    const oitenta = situacaoTetoMei(5400, 2026); // R$ 64.800 = 80%
+    expect(oitenta.nivel).toBe("atencao");
+    expect(oitenta.faturamentoAnual).toBe(64800);
+    expect(oitenta.pct).toBeCloseTo(80, 10);
+    expect(situacaoTetoMei(6750, 2026).nivel).toBe("atencao"); // R$ 81.000, no teto
+    expect(situacaoTetoMei(6750.01, 2026).nivel).toBe("acima");
+  });
+
+  it("fronteiras em 2027 e 2028", () => {
+    expect(situacaoTetoMei(110000 / 12, 2027).nivel).toBe("atencao");
+    expect(situacaoTetoMei(7333.33, 2027).nivel).toBe("ok"); // R$ 87.999,96, abaixo de 80%
+    expect(situacaoTetoMei(7333.34, 2027).nivel).toBe("atencao"); // R$ 88.000,08
+    expect(situacaoTetoMei(11666.67, 2028).nivel).toBe("acima"); // R$ 140.000,04
+  });
+
+  it("aponta o teto do ano seguinte quando muda, e se o faturamento caberia nele", () => {
+    const dez2026 = situacaoTetoMei(8500, 2026); // R$ 102.000
+    expect(dez2026.nivel).toBe("acima");
+    expect(dez2026.tetoProximoAno).toBe(110000);
+    expect(dez2026.acimaProximoAno).toBe(false);
+    const alto = situacaoTetoMei(10000, 2026); // R$ 120.000
+    expect(alto.acimaProximoAno).toBe(true);
+    expect(situacaoTetoMei(10000, 2027).tetoProximoAno).toBe(140000);
+    expect(situacaoTetoMei(10000, 2028).tetoProximoAno).toBeNull();
+  });
+
+  it("faturamento vazio ou negativo conta como zero", () => {
+    expect(situacaoTetoMei("", 2026)).toMatchObject({ faturamentoAnual: 0, nivel: "ok", pct: 0 });
+    expect(situacaoTetoMei(-100, 2026).faturamentoAnual).toBe(0);
   });
 });

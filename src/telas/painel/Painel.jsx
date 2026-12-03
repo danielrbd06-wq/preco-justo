@@ -32,6 +32,7 @@ import {
   montarDRE,
   N,
   parteContasFixasCoberta,
+  situacaoTetoMei,
   taxaEfetiva,
   textoParteContasFixas,
 } from "../../calculos.js";
@@ -41,6 +42,7 @@ import { GraficoRoscaPreco } from "../../componentes/GraficoRoscaPreco.jsx";
 import { useModoApp } from "../../modoApp.js";
 import { anexarAbasObservatorio, carregarXLSX, lerDadosObservatorio } from "../../planilhas.js";
 import { useT } from "../../tema.js";
+import { AvisoTetoMei } from "./AvisoTetoMei.jsx";
 import { DRECard } from "./DRECard.jsx";
 import { EvolucaoComparativos } from "./Evolucao.jsx";
 import { FechamentoMensal } from "./FechamentoMensal.jsx";
@@ -183,6 +185,11 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
   const dre = montarDRE(servicosCalc, nd);
   // Issue #81: horas da agenda × capacidade e o custo das horas paradas.
   const horasParadas = calcularHorasParadas(servicosValidos, nd);
+  // Issue #103: no MEI, faturamento planejado (serviços + aluguel de cadeira) × 12 contra o teto do ano.
+  const situacaoMei =
+    negocio.regime === "mei" && servicosValidos.length > 0
+      ? situacaoTetoMei(dre.receitaBruta + dre.aluguelRecebido, new Date().getFullYear())
+      : null;
   const margemMedia =
     servicosValidos.length > 0
       ? servicosValidos.reduce((s, x) => s + (x.modo === "ja-tenho" ? N(x.calc.margemLiquidaPct) : N(x.margemPct)), 0) /
@@ -439,6 +446,7 @@ export default function Painel({ nd, negocio, servicos, onRemoverServico, onEdit
           <p className="text-[11px]" style={{ color: t.textMuted }}>
             Recalculado com as configurações atuais do Negócio — mude um custo fixo ou o regime tributário e tudo aqui se atualiza sozinho.
           </p>
+          {situacaoMei && <AvisoTetoMei situacao={situacaoMei} />}
           {simples ? (
             <ResumoSimples
               dre={dre}
