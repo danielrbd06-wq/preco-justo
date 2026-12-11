@@ -3,7 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { limparDadosIA, montarLinkLancamento, PREFIXO_LANCAR } from "../../src/assistente.js";
-import { aceitarTermos, primeiroAcesso } from "./ajuda.js";
+import { aceitarTermos, esperarAnimacoes, primeiroAcesso } from "./ajuda.js";
 
 const irPara = (page, aba) => page.getByRole("button", { name: aba }).first().click();
 const reais = (valor) => new RegExp(`R\\$\\s${valor.replace(/\./g, "\\.")}`);
@@ -40,6 +40,7 @@ test("link do assistente: confere, lança e preenche Negócio, Calculadora e Est
   await expect(folha.getByText("Hidratação")).toBeVisible();
   await expect(folha.getByText("Tinta 60g")).toBeVisible();
 
+  await esperarAnimacoes(page);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).include('[role="dialog"]').analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 

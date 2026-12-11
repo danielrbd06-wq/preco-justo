@@ -23,3 +23,15 @@ export async function primeiroAcesso(page) {
   await page.getByRole("button", { name: "Confirmar e ir pros custos fixos" }).click();
   await page.getByRole("button", { name: "Carregar exemplo" }).click();
 }
+
+// Antes do axe (Issue #122): espera as animações e transições finitas terminarem.
+// Medido no meio de um esmaecimento, o texto sai mais claro que a cor do tema e o
+// contraste reprova sem motivo. Uma espera fixa não basta quando a máquina está
+// carregada. Animações sem fim (anel de carregamento, brilho do esqueleto) ficam de fora.
+export async function esperarAnimacoes(page) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
+  );
+}

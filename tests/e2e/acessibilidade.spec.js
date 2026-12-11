@@ -6,7 +6,7 @@
 //  - .leaflet-container: o mapa e seus controles vêm do Leaflet/OpenStreetMap.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { aceitarTermos, primeiroAcesso } from "./ajuda.js";
+import { aceitarTermos, esperarAnimacoes, primeiroAcesso } from "./ajuda.js";
 
 const irPara = (page, aba) => page.getByRole("button", { name: aba }).first().click();
 
@@ -14,6 +14,7 @@ const irPara = (page, aba) => page.getByRole("button", { name: aba }).first().cl
 // que está atrás do fundo escurecido; a verificação fica só na folha.
 async function semViolacoes(page, tela, { soDialogo = false } = {}) {
   await page.waitForTimeout(500); // animações de entrada terminam
+  await esperarAnimacoes(page);
   let axe = new AxeBuilder({ page });
   if (soDialogo) axe = axe.include('[role="dialog"]');
   const r = await axe

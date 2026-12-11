@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import * as XLSX from "xlsx";
-import { primeiroAcesso } from "./ajuda.js";
+import { esperarAnimacoes, primeiroAcesso } from "./ajuda.js";
 
 const reais = (valor) => new RegExp(`R\\$\\s${valor.replace(/\./g, "\\.")}`);
 const visivel = (page, texto) => page.getByText(texto).filter({ visible: true }).first();
@@ -109,6 +109,7 @@ for (const tema of ["light", "dark"]) {
     ]) {
       await irPara(page, tela);
       await page.waitForTimeout(500);
+      await esperarAnimacoes(page);
       const r = await new AxeBuilder({ page })
         .include(alvo)
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])

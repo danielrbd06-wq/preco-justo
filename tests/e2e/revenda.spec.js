@@ -3,7 +3,7 @@
 // de pagamento preenchidas (sem taxa média).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { primeiroAcesso } from "./ajuda.js";
+import { esperarAnimacoes, primeiroAcesso } from "./ajuda.js";
 
 const reais = (valor) => new RegExp(`R\\$\\s${valor.replace(/\./g, "\\.")}`);
 const visivel = (page, texto) => page.getByText(texto).filter({ visible: true }).first();
@@ -54,6 +54,7 @@ for (const tema of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: tema });
     await cadastrarPomada(page);
     await page.waitForTimeout(600);
+    await esperarAnimacoes(page);
     const r = await new AxeBuilder({ page })
       .include("main")
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])

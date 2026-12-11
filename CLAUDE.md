@@ -45,7 +45,7 @@ npx playwright test --reporter=line   # e2e, cerca de 11 minutos
 - Texto de interface nunca fica justificado.
 - Reutilize os componentes que já existem (lista no `CONTEXTO.md`). Não recrie.
 - Depois de um rebase ou de resolver conflito, confira `git diff origin/main --stat` e rode os testes. Uma resolução automática já apagou fechamentos de bloco em `calculos.test.js`.
-- Teste de acessibilidade (axe) logo depois de uma animação de entrada: espere uns 600 ms antes de rodar.
+- Teste de acessibilidade (axe): chame `esperarAnimacoes(page)` (`tests/e2e/ajuda.js`) logo antes do `AxeBuilder`. Medido no meio de um esmaecimento, o texto sai mais claro e o contraste reprova sem motivo; uma espera fixa (500 ou 600 ms) não basta com a máquina carregada (Issue #122).
 
 ## Decisões em vigor (dezembro de 2026)
 
