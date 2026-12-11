@@ -1,6 +1,12 @@
 // Testes de navegador (Playwright): abrem o app de verdade, já compilado,
-// e passam pelas telas como um usuário. Rodam no GitHub a cada Pull Request.
+// e passam pelas telas como um usuário. Rodam no GitHub a cada Pull Request
+// e nas sessões do Claude Code na nuvem.
 import { defineConfig, devices } from "@playwright/test";
+
+// Sessões na nuvem: o download do navegador é bloqueado, mas já há um Chrome
+// instalado, indicado por CHROME_PATH (Issue #122). O CI ignora a variável e
+// segue com o navegador do próprio Playwright.
+const chromeLocal = !process.env.CI && process.env.CHROME_PATH ? process.env.CHROME_PATH : undefined;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -14,6 +20,7 @@ export default defineConfig({
     locale: "pt-BR",
     timezoneId: "America/Bahia",
     trace: "retain-on-failure",
+    ...(chromeLocal && { launchOptions: { executablePath: chromeLocal } }),
   },
   projects: [
     { name: "celular", use: { ...devices["Pixel 5"], viewport: { width: 375, height: 812 } } },

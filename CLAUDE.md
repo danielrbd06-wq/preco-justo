@@ -32,7 +32,7 @@ npx playwright test --reporter=line   # e2e, cerca de 11 minutos
 ```
 
 - Antes do e2e local, pare qualquer `vite preview` antigo na porta 4173. Um servidor velho já serviu o build errado.
-- Se o navegador do Playwright não puder ser instalado no ambiente, rode o resto, deixe o e2e para o CI e diga isso no PR.
+- Nas sessões na nuvem, o e2e usa sozinho o Chrome de `CHROME_PATH` (Issue #122): não rode `playwright install`. Sem `CHROME_PATH` e sem o navegador do Playwright, rode o resto, deixe o e2e para o CI e diga isso no PR.
 - Para issues e PRs, use `gh api` (REST). Comandos que usam GraphQL podem ser bloqueados.
 - Commits seguem o `commitlint.config.js`, checado no CI: `feat:`, `fix:`, `docs:`, `test:`, `chore:` etc. ou `Bloco N:`, com o resumo em português.
 
