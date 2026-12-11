@@ -29,6 +29,7 @@ Aplicativo (PWA) de **precificação e gestão gerencial** para pequenos e médi
    - descrever como foi validado;
    - registrar riscos, limitações e próximos passos.
 4. Mantenha **este arquivo** atualizado quando o padrão ou o estado do projeto mudar.
+5. O **`CLAUDE.md`** na raiz resume estas regras para o Claude Code (comandos de validação, convenções, decisões em vigor e armadilhas conhecidas) e importa este arquivo, para que ele entre em toda sessão. Quando uma regra ou decisão mudar, atualize os dois juntos (Issue #120).
 
 ### Interface (Motion Principles)
 Siga a skill **Motion Principles**: https://github.com/kylezantos/design-principles
@@ -114,6 +115,7 @@ As melhorias foram organizadas em **blocos** (os 7 da análise inicial e os segu
 | 37 | Venda de produtos no fechamento do mês (`vendaProdutosNoMes`, campos `*ProdutosSnapshot` e `produtosVendidos`; `montarDREMensal` e `receitaDoSalao` somam os produtos) (Issue #114); margem de segurança amarela quando é menor que a queda de receita do próprio salão (`quedaDeReferencia`: 3+ fechamentos ou a sazonalidade; `nivelMargemSeguranca`) (Issue #85) | ✅ Implementado (`docs/issue-114-85-issue-e-pr.md`) |
 | 38 | Teste rápido na Calculadora antes de configurar o Negócio: três perguntas (aluguel, horas de atendimento por semana, retirada) viram um negócio provisório (`negocioTesteRapido`, 52 ÷ 12 semanas por mês, sem regime), com o aviso "Teste rápido, com valores provisórios" (Issue #95) | ✅ Implementado (`docs/issue-95-issue-e-pr.md`) |
 | 39 | Limite de mensagens por dia no robô do Telegram (padrão 20, `LIMITE_MENSAGENS_DIA`), contado no Supabase (projeto `preco-justo`, São Paulo; tabela `limite_mensagens` e função `contar_mensagem`, só a chave secreta executa). Guarda só o código HMAC da conversa, o dia de Brasília e o total. **Desligado** até `SUPABASE_URL` e `SUPABASE_SECRET_KEY` existirem na Vercel (Issue #90, item 1) | ✅ Implementado, desligado (`docs/issue-90-item1-issue-e-pr.md`) |
+| 40 | `CLAUDE.md` na raiz para o trabalho no Claude Code: regras que não podem falhar, fluxo Issue → PR → CI, comandos de validação, convenções, decisões em vigor (login, Observatório, robô, Sentry) e armadilhas conhecidas; importa este arquivo com `@CONTEXTO.md` (Issue #120) | ✅ Implementado (`docs/issue-120-issue-e-pr.md`) |
 
 ### Esteira de qualidade (Bloco 8) — vale para toda mudança
 - **Toda conta nova ou alterada vai para `src/calculos.js`, com teste em `src/calculos.test.js`.** Os valores esperados devem ser conferidos à mão e explicados no teste. Caminhos de dado faltando ou zerado também ganham teste (bloco "casos-limite"). Piso de cobertura de `calculos.js`, `copiaSeguranca.js` e `termos.js` (Bloco 15): **95% das linhas, 90% das funções e 85% dos ramos**; abaixo disso, a verificação falha.
