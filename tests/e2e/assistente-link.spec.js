@@ -1,7 +1,7 @@
 // Issue #106: link do robô dentro do app (FAQ), liberado só depois do aviso de privacidade.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { primeiroAcesso } from "./ajuda.js";
+import { esperarAnimacoes, primeiroAcesso } from "./ajuda.js";
 
 const irPara = (page, aba) => page.getByRole("button", { name: aba }).first().click();
 const cartao = (page) => page.getByRole("region", { name: "Assistente no Telegram (em teste)" });
@@ -42,6 +42,7 @@ for (const tema of ["light", "dark"]) {
     await c.scrollIntoViewIfNeeded();
     await c.getByLabel("Entendi como o assistente usa o que eu mando.").check();
     await page.waitForTimeout(600);
+    await esperarAnimacoes(page);
     const r = await new AxeBuilder({ page })
       .include('section[aria-labelledby="assistente-titulo"]')
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])

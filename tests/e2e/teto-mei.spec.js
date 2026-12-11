@@ -2,7 +2,7 @@
 // que o ano do teto não dependa do dia em que o teste roda.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { primeiroAcesso } from "./ajuda.js";
+import { esperarAnimacoes, primeiroAcesso } from "./ajuda.js";
 
 const visivel = (page, texto) => page.getByText(texto).filter({ visible: true }).first();
 const irPara = (page, aba) => page.getByRole("button", { name: aba }).first().click();
@@ -52,6 +52,7 @@ for (const tema of ["light", "dark"]) {
     await irPara(page, "Painel");
     await expect(avisoMei(page)).toBeVisible();
     await page.waitForTimeout(600); // fim da animação de entrada (opacidade parcial reprova o contraste)
+    await esperarAnimacoes(page);
     const r = await new AxeBuilder({ page }).include('[role="note"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
   });

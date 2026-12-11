@@ -2,7 +2,7 @@
 // essencial (4 abas e o mês em três números) com as mesmas contas do completo.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { aceitarTermos, primeiroAcesso } from "./ajuda.js";
+import { aceitarTermos, esperarAnimacoes, primeiroAcesso } from "./ajuda.js";
 
 const irPara = (page, aba) => page.getByRole("button", { name: aba }).first().click();
 const aba = (page, nome) => page.getByRole("button", { name: nome, exact: true });
@@ -24,6 +24,7 @@ async function cadastroNoModoSimples(page) {
 
 async function semViolacoes(page, tela) {
   await page.waitForTimeout(500);
+  await esperarAnimacoes(page);
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("[data-logotipo]").analyze();
   const resumo = r.violations.map((v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
   expect(resumo, `violações de acessibilidade em "${tela}"`).toEqual([]);

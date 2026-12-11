@@ -1,7 +1,7 @@
 // Issue #95: teste rápido na Calculadora, com três perguntas, antes de preencher o Negócio.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { aceitarTermos } from "./ajuda.js";
+import { aceitarTermos, esperarAnimacoes } from "./ajuda.js";
 
 const irPara = (page, aba) => page.getByRole("button", { name: aba }).first().click();
 const campo = (page, rotulo) => page.locator(`xpath=//span[starts-with(normalize-space(.),'${rotulo}')]/ancestor::label[1]//input`);
@@ -50,6 +50,7 @@ for (const tema of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: tema });
     await abrirTeste(page);
     await page.waitForTimeout(600);
+    await esperarAnimacoes(page);
     const r = await new AxeBuilder({ page })
       .include('section[aria-labelledby="teste-rapido-titulo"]')
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
