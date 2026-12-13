@@ -28,10 +28,10 @@
     "xlsx": "0.18.5"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.13.0",
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.5.15",
     "@commitlint/cli": "21.2.3",
-    "@playwright/test": "1.56.0",
+    "@playwright/test": "1.66.0",
     "@stryker-mutator/core": "10.0.0",
     "@stryker-mutator/vitest-runner": "10.0.0",
     "@vitejs/plugin-react": "^4.3.1",
