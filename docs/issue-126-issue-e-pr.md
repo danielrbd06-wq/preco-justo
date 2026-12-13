@@ -16,7 +16,7 @@ Os testes de navegador usavam o `@playwright/test` 1.56.0, e a versão mais rece
 - **Validação:**
   - `npm run lint`, `npm run knip`, `npx vitest run` (223 testes), `npm run build` e `npm run orcamento` (primeira tela 130,7 KB) passaram.
   - Primeira rodada do e2e com o Playwright 1.66 e o Chrome da sessão: 124 de 132; os 8 que falharam acusavam só a regra nova (`label-content-name-mismatch`) na Calculadora e no serviço novo.
-  - Depois da correção, os testes de acessibilidade e do app (24) passaram; o e2e inteiro: resultado no PR.
+  - Depois da correção, os testes de acessibilidade e do app (24) passaram, e o e2e inteiro também: 132 de 132, em 5,8 minutos.
 - **Riscos e limitações:**
   - Um teste que procure esses botões pelo nome antigo quebraria; conferi que nenhum teste os usa.
   - Versões novas do axe podem trazer outras regras; o e2e do CI acusa na hora.
