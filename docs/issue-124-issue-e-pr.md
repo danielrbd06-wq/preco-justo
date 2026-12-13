@@ -20,7 +20,7 @@ O `npm audit` acusava 22 alertas nas dependências (4 críticos, 2 altos, 15 mod
   - Todos, exceto o `xlsx`, afetam só quem roda os testes ou o servidor de desenvolvimento, não o app publicado.
 - **Validação:**
   - `npm run lint`, `npm run knip`, `npx vitest run` (223 testes), `npm run build`, `npm run build:single` e `npm run orcamento` (primeira tela 130,7 KB) passaram.
-  - e2e com o Chrome da sessão (`CHROME_PATH`): resultado no PR.
+  - e2e com o Chrome da sessão (`CHROME_PATH`): 132 de 132 testes passaram, em 6 minutos.
 - **Riscos e limitações:**
   - As atualizações são de correção (patch e minor) em dependências indiretas; o risco de mudar comportamento é baixo, e os testes cobrem build, contas e navegador.
 - **Próximos passos:**
