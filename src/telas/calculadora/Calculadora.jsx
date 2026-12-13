@@ -95,9 +95,13 @@ function BarraProgressoWizard({ passo, onIr }) {
             onClick={() => onIr(p.id)}
             className="btn-press touch-target flex flex-col items-center gap-1"
             style={{ flexShrink: 0 }}
-            aria-label={`Ir pro passo ${p.id}: ${p.label}`}
           >
+            {/* Issue #126, WCAG 2.5.3: o nome do botão contém o texto visível ("1 Serviço"),
+                com o começo e o "concluído" só para o leitor de tela. */}
+            <span className="sr-only">Ir pro passo </span>
+            {passo > p.id && <span className="sr-only">{p.id}, concluído: </span>}
             <span
+              aria-hidden={passo > p.id ? true : undefined}
               className="flex items-center justify-center rounded-full font-num text-[11px] font-bold"
               style={{
                 width: 24,

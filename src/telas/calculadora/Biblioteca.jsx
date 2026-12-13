@@ -49,7 +49,9 @@ function ServicoCard({ s, onEditar, onExcluir, onAceitarNovoPreco, diasMesNegoci
         type="button"
         onClick={() => setExpandido((v) => !v)}
         className="btn-press w-full text-left p-4"
-        aria-label={`Ver detalhes de ${s.nome}`}
+        // Sem aria-label (Issue #126, WCAG 2.5.3): o nome do botão é o próprio texto do
+        // cartão, para quem usa comando de voz poder dizer o que vê; aria-expanded
+        // anuncia se os detalhes estão abertos.
         aria-expanded={expandido}
       >
         <div className="flex items-start justify-between gap-2">
