@@ -85,3 +85,27 @@ for (const tema of ["light", "dark"]) {
     });
   });
 }
+
+// Issue #128: com "reduzir movimento" ligado no aparelho, nenhuma transição nem animação
+// finita pode acontecer, nem na troca de aba nem na troca de tema. Só o que é infinito (o
+// anel de carregamento e o brilho do esqueleto) pode continuar.
+test("reduzir movimento desliga transições e animações", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await primeiroAcesso(page);
+  const finitasRodando = () =>
+    page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY).length,
+    );
+  for (const aba of ["Calculadora", "Painel", "Negócio"]) {
+    await irPara(page, aba);
+    expect(await finitasRodando(), `animações na troca para ${aba}`).toBe(0);
+  }
+  for (const tema of ["Escuro", "Claro"]) {
+    await page.getByRole("button", { name: "Tema e modo do app" }).click();
+    await page.getByRole("button", { name: tema, exact: true }).click();
+    expect(await finitasRodando(), `animações na troca para o tema ${tema}`).toBe(0);
+  }
+});
