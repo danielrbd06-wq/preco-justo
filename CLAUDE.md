@@ -46,6 +46,7 @@ npx playwright test --reporter=line   # e2e, cerca de 11 minutos
 - Reutilize os componentes que já existem (lista no `CONTEXTO.md`). Não recrie.
 - Depois de um rebase ou de resolver conflito, confira `git diff origin/main --stat` e rode os testes. Uma resolução automática já apagou fechamentos de bloco em `calculos.test.js`.
 - Teste de acessibilidade (axe): chame `esperarAnimacoes(page)` (`tests/e2e/ajuda.js`) logo antes do `AxeBuilder`. Medido no meio de um esmaecimento, o texto sai mais claro e o contraste reprova sem motivo; uma espera fixa (500 ou 600 ms) não basta com a máquina carregada (Issue #122).
+- Reduzir movimento (Issue #128): a regra geral `transition: none !important` no `App.jsx` já cobre transição nova. Animação nova com `@keyframes` entra na lista de animações dessa regra.
 
 ## Decisões em vigor (dezembro de 2026)
 

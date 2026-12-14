@@ -422,6 +422,11 @@ function App({ onSair, nomeEstabelecimento, perguntarSessaoNova = false } = {}) 
           @media (prefers-reduced-motion: reduce) {
             .skeleton-shimmer, .fade-up, .pop-in, .btn-press, input, button,
             .backdrop-in, .backdrop-out, .sheet-in, .sheet-out { animation: none !important; transition: none !important; }
+            /* Issue #128: nenhuma transição para quem pediu menos movimento, inclusive as     */
+            /* escritas direto no elemento (style), como a cor do tema e as das telas: uma      */
+            /* regra com !important vence o style sem !important. O anel de carregamento        */
+            /* (animate-spin) é animação, não transição, e continua girando.                    */
+            *, *::before, *::after { transition: none !important; }
           }
         `}</style>
 
